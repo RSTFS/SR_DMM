@@ -4,7 +4,7 @@ dmmdzz（4399 逃跑吧少年）的 32 位 IL2CPP 外部工具：ImGui 界面 + 
 当前版本 **v3.4**（版本串在 `src/core/dm_build.h`，界面顶栏与日志首行都会打印）。
 
 > 本文只描述**代码里真实存在**的东西。历史文档（含已废弃的手动映射、外部免注入模式、热键等设计讨论）归档在 `docs/历史-README-2026-11-28.md`。
-> 维护流程、故障字典、改动清单见 `docs/MAINTENANCE.md`；架构见 `ARCH.md`。
+> 维护流程、故障字典、改动清单见 `docs/MAINTENANCE.md`；架构见 `ARCH.md`；分阶段计划见 `docs/ROADMAP.md`。
 
 ---
 
