@@ -2,6 +2,13 @@
 
 只记"对维护有意义"的节点，不逐条列 bug。
 
+## 打包 — pack.bat 一条命令出可分发包（2026-11-30，版本号仍为 v3.4）
+
+- 新增 `pack.bat` + `tools\ps\pack.ps1`：`dist\SR_DMM-v3.4.zip`（549,816 B），内含 exe / dll / README / `docs\*.md` / `BUILD.txt`（版本 + commit + 构建时间，脏工作区标 `-dirty`）/ `SHA256SUMS.txt`
+- 三道闸：产物缺失 → 退出码 2；exe 或 dll 二进制不含 `DMM_VERSION_STR` → 判定产物过期；README 未提及该版本串 → 判定版本漂移。负例实测 `-Version v9.9` 被拦
+- `dist/` 进 `.gitignore`；MAINTENANCE 增 3.3 节「打包发布」含六步发版清单（改版本串 → 改 README → 必要时 bump `DMM_SHM_VER` → `verify.bat full` → `pack.bat` → `git tag`）
+- 顺带：`pack.bat` 初次落盘是 LF，被 `[ENC]` 当场判 FAIL（`bare LF without CR, count=16`），改 CRLF 后 PASS——编码闸对新增文件同样生效
+
 ## 日志脱敏 + 功能字段编译期钉死（2026-11-30，版本号仍为 v3.4）
 
 - 日志脱敏：`dm_diag.h` 新增 `inline void* MaskAddr(const void*)`（只留低 3 字节），`dm_diag.cpp` / `dm_cheat.cpp` / `dm_meta.cpp` / `dm_move.cpp` 共 11 处打地址的地方全部改走它——日志外发做支持时不再连带暴露被注入进程的完整 32 位地址

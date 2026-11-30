@@ -75,8 +75,8 @@
 
 ## P5 工程
 
-- [ ] `pack.bat`：产物 + ini + README + 校验和 → `dist/SR_DMM-vX.Y.zip`
-- [ ] 版本号单一来源校验：`verify.bat` 检查 GUI 顶栏、DLL 日志、README 三处一致
+- [x] `pack.bat`：产物 + README + docs + 校验和 → `dist/SR_DMM-vX.Y.zip`（无 ini——配置在共享内存里，随 zip 附带 `BUILD.txt` 记版本/commit/构建时间）
+- [x] 版本号单一来源校验：`tools\ps\pack.ps1` 读 `dm_build.h` 的 `DMM_VERSION_STR`，再核对 exe / dll 二进制里确实含该串、README 里也提到它，任一处漂移就拒绝打包（负例：`-Version v9.9` → 退出码 1）
 - [ ] git tag `v3.5` 起按"功能发布"打点，重构不占 tag
 - [ ] 提交信息规范：`refactor/` `fix/` `docs/` `feat/` 前缀
 

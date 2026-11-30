@@ -38,7 +38,7 @@ src/dll/dm_hook.cpp         网络钩子：IAT 级 ws2_32 拦截 + BRMS 解析�
 src/dll/dm_export.cpp       导出与探测：BRMS 映像、il2cpp 元数据、字段表、运行时对象
 src/dll/dm_cheat.cpp        注入主流程：阶段机、命令循环、钩子、自检
 src/gui/SR_DMM.cpp          界面、进程查找、注入、ini 持久化
-tools/ps/                   PowerShell 7 工具脚本（编码检查，见 docs/MAINTENANCE.md 3.2）
+tools/ps/                   PowerShell 7 工具脚本（编码检查 / BOM 归一 / 打包，见 docs/MAINTENANCE.md 3.2）
 docs/                       维护手册、变更日志、路线图、逻辑总览
 ```
 
@@ -49,6 +49,7 @@ verify.bat       :: 一键回归：编译 → 产物 → 版本串（日常改�
 verify.bat full  :: 额外跑 regen：从 dump.cs 重新生成偏移头 → 校验 → 重编
 build.bat        :: 只编译
 regen.bat        :: 只做偏移再生成 + 重编
+pack.bat         :: 打包发布：产物 + docs + SHA256 → dist\SR_DMM-v3.4.zip
 ```
 
 依赖（路径写死在脚本里，换机器要改）：

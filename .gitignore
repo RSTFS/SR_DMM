@@ -21,3 +21,6 @@
 # ---- 系统垃圾 ----
 Thumbs.db
 desktop.ini
+
+# ---- 发布产物 ----
+/dist/

@@ -85,6 +85,16 @@ verify.bat full           :: 动过偏移 / 游戏更新后跑，会连带 regen
 - 现成脚本 `tools\ps\encoding-check.ps1`：按 `.editorconfig` 校验源码 BOM+LF、bat 无 BOM+CRLF、md/tsv/ps1 无 BOM，违规退出码 1。`verify.bat` 第 4 步自动调用；找不到 `pwsh` 时只打 `WARN` 不判失败，保证换机器也能跑。
 - 现成脚本 `tools\ps\ensure-bom.ps1`：给 `src` 下缺 BOM 的源文件补 BOM、顺带去掉 CR（幂等）。因为脚本化批量改文件极易漏 BOM（本轮就真实翻车过 4 个文件），凡是改了源码就先跑它，再跑 `encoding-check.ps1`。
 
+### 3.3 打包发布
+
+`pack.bat`（薄壳，逻辑在 `tools\ps\pack.ps1`）产出 `dist\SR_DMM-vX.Y.zip`，`dist/` 已进 `.gitignore`，不入库。
+
+zip 内含：`SR_DMM.exe`、`SR_DMM.dll`、`README.md`、`docs\*.md`、`BUILD.txt`（版本 / commit / 构建时间，工作区脏时 commit 后缀 `-dirty`）、`SHA256SUMS.txt`（上述文件的 SHA256）。
+
+它有三道闸：产物不存在 → 退出码 2 并提示先 `build.bat`；exe/dll 二进制里不含 `DMM_VERSION_STR` → 说明产物是旧的，拒绝打包；README 里没提到该版本串 → 视为版本漂移，拒绝打包。负例验证过：`-Version v9.9` 直接 `FAIL: SR_DMM.exe does not contain v9.9`。
+
+发版清单（顺序别乱）：① 改 `src\core\dm_build.h` 的 `DMM_VERSION_STR` ② 改 `README.md` 首行"当前版本" ③ 若动了偏移/默认值/功能表，bump `DMM_SHM_VER` ④ `verify.bat full` 全绿 ⑤ `pack.bat` ⑥ `git tag vX.Y`。
+
 ## 四、故障字典
 
 | 码 | 位置 | 含义 / 处置 |
