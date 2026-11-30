@@ -1,0 +1,491 @@
+# keyword=FogView å‘½ä¸­ 10 ä¸ªå¯¹è±¡
+
+=== [0] obj=0102CB04 klass=0112FCEC name=ôü˜ý` ===
+  +0x008  raw=00000023  float=       0.000  float?
+  +0x00C  raw=00010297  float=       0.000  float?
+  +0x010  raw=0112FC8C  float=       0.000  ptr?
+  +0x014  raw=0000002B  float=       0.000  float?
+  +0x018  raw=0000027F  float=       0.000  float?
+  +0x01C  raw=00000000  float=       0.000  
+  +0x020  raw=00000000  float=       0.000  
+  +0x024  raw=00000000  float=       0.000  
+  +0x028  raw=00000000  float=       0.000  
+  +0x02C  raw=00000000  float=       0.000  
+  +0x030  raw=00001F80  float=       0.000  float?
+  +0x034  raw=0000FFFF  float=       0.000  float?
+  +0x038  raw=00000000  float=       0.000  
+  +0x03C  raw=00000000  float=       0.000  
+  +0x040  raw=00000000  float=       0.000  
+  +0x044  raw=00000000  float=       0.000  
+  +0x048  raw=00000000  float=       0.000  
+  +0x04C  raw=00000000  float=       0.000  
+  +0x050  raw=00000000  float=       0.000  
+  +0x054  raw=00000000  float=       0.000  
+  +0x058  raw=00000000  float=       0.000  
+  +0x05C  raw=00000000  float=       0.000  
+  +0x060  raw=00000000  float=       0.000  
+  +0x064  raw=00000000  float=       0.000  
+  +0x068  raw=00000000  float=       0.000  
+  +0x06C  raw=00000000  float=       0.000  
+  +0x070  raw=00000000  float=       0.000  
+  +0x074  raw=00000000  float=       0.000  
+  +0x078  raw=00000000  float=       0.000  
+  +0x07C  raw=00000000  float=       0.000  
+  +0x080  raw=00000000  float=       0.000  
+  +0x084  raw=00000000  float=       0.000  
+  +0x088  raw=00000000  float=       0.000  
+  +0x08C  raw=00000000  float=       0.000  
+  +0x090  raw=00000000  float=       0.000  
+  +0x094  raw=00000000  float=       0.000  
+  +0x098  raw=00000000  float=       0.000  
+  +0x09C  raw=00000000  float=       0.000  
+  +0x0A0  raw=00000000  float=       0.000  
+  +0x0A4  raw=00000000  float=       0.000  
+  +0x0A8  raw=00000000  float=       0.000  
+  +0x0AC  raw=00000000  float=       0.000  
+  +0x0B0  raw=00000000  float=       0.000  
+  +0x0B4  raw=00000000  float=       0.000  
+  +0x0B8  raw=00000000  float=       0.000  
+  +0x0BC  raw=00000000  float=       0.000  
+  +0x0C0  raw=00000000  float=       0.000  
+
+=== [1] obj=0102CB14 klass=0112FC8C name= ===
+  +0x008  raw=0000027F  float=       0.000  float?
+  +0x00C  raw=00000000  float=       0.000  
+  +0x010  raw=00000000  float=       0.000  
+  +0x014  raw=00000000  float=       0.000  
+  +0x018  raw=00000000  float=       0.000  
+  +0x01C  raw=00000000  float=       0.000  
+  +0x020  raw=00001F80  float=       0.000  float?
+  +0x024  raw=0000FFFF  float=       0.000  float?
+  +0x028  raw=00000000  float=       0.000  
+  +0x02C  raw=00000000  float=       0.000  
+  +0x030  raw=00000000  float=       0.000  
+  +0x034  raw=00000000  float=       0.000  
+  +0x038  raw=00000000  float=       0.000  
+  +0x03C  raw=00000000  float=       0.000  
+  +0x040  raw=00000000  float=       0.000  
+  +0x044  raw=00000000  float=       0.000  
+  +0x048  raw=00000000  float=       0.000  
+  +0x04C  raw=00000000  float=       0.000  
+  +0x050  raw=00000000  float=       0.000  
+  +0x054  raw=00000000  float=       0.000  
+  +0x058  raw=00000000  float=       0.000  
+  +0x05C  raw=00000000  float=       0.000  
+  +0x060  raw=00000000  float=       0.000  
+  +0x064  raw=00000000  float=       0.000  
+  +0x068  raw=00000000  float=       0.000  
+  +0x06C  raw=00000000  float=       0.000  
+  +0x070  raw=00000000  float=       0.000  
+  +0x074  raw=00000000  float=       0.000  
+  +0x078  raw=00000000  float=       0.000  
+  +0x07C  raw=00000000  float=       0.000  
+  +0x080  raw=00000000  float=       0.000  
+  +0x084  raw=00000000  float=       0.000  
+  +0x088  raw=00000000  float=       0.000  
+  +0x08C  raw=00000000  float=       0.000  
+  +0x090  raw=00000000  float=       0.000  
+  +0x094  raw=00000000  float=       0.000  
+  +0x098  raw=00000000  float=       0.000  
+  +0x09C  raw=00000000  float=       0.000  
+  +0x0A0  raw=00000000  float=       0.000  
+  +0x0A4  raw=00000000  float=       0.000  
+  +0x0A8  raw=00000000  float=       0.000  
+  +0x0AC  raw=00000000  float=       0.000  
+  +0x0B0  raw=00000000  float=       0.000  
+  +0x0B4  raw=00000000  float=       0.000  
+  +0x0B8  raw=00000000  float=       0.000  
+  +0x0BC  raw=00000000  float=       0.000  
+  +0x0C0  raw=00000000  float=       0.000  
+
+=== [2] obj=0102D8C8 klass=0112FCEC name=ôü˜ý` ===
+  +0x008  raw=00000000  float=       0.000  
+  +0x00C  raw=00000000  float=       0.000  
+  +0x010  raw=00000000  float=       0.000  
+  +0x014  raw=00000000  float=       0.000  
+  +0x018  raw=00000000  float=       0.000  
+  +0x01C  raw=00000000  float=       0.000  
+  +0x020  raw=00000000  float=       0.000  
+  +0x024  raw=00000000  float=       0.000  
+  +0x028  raw=00000000  float=       0.000  
+  +0x02C  raw=00000000  float=       0.000  
+  +0x030  raw=00000000  float=       0.000  
+  +0x034  raw=00000000  float=       0.000  
+  +0x038  raw=00000000  float=       0.000  
+  +0x03C  raw=00000000  float=       0.000  
+  +0x040  raw=00000000  float=       0.000  
+  +0x044  raw=00000000  float=       0.000  
+  +0x048  raw=00000000  float=       0.000  
+  +0x04C  raw=00000000  float=       0.000  
+  +0x050  raw=00000000  float=       0.000  
+  +0x054  raw=00000000  float=       0.000  
+  +0x058  raw=00000000  float=       0.000  
+  +0x05C  raw=00000000  float=       0.000  
+  +0x060  raw=00000000  float=       0.000  
+  +0x064  raw=00000000  float=       0.000  
+  +0x068  raw=00000000  float=       0.000  
+  +0x06C  raw=00000000  float=       0.000  
+  +0x070  raw=00000000  float=       0.000  
+  +0x074  raw=00000000  float=       0.000  
+  +0x078  raw=00000000  float=       0.000  
+  +0x07C  raw=00000000  float=       0.000  
+  +0x080  raw=00000000  float=       0.000  
+  +0x084  raw=00000000  float=       0.000  
+  +0x088  raw=00000000  float=       0.000  
+  +0x08C  raw=00000000  float=       0.000  
+  +0x090  raw=00000000  float=       0.000  
+  +0x094  raw=00000000  float=       0.000  
+  +0x098  raw=00000000  float=       0.000  
+  +0x09C  raw=00000000  float=       0.000  
+  +0x0A0  raw=00000000  float=       0.000  
+  +0x0A4  raw=00000000  float=       0.000  
+  +0x0A8  raw=00000000  float=       0.000  
+  +0x0AC  raw=00000000  float=       0.000  
+  +0x0B0  raw=00000000  float=       0.000  
+  +0x0B4  raw=00000000  float=       0.000  
+  +0x0B8  raw=00000000  float=       0.000  
+  +0x0BC  raw=00000000  float=       0.000  
+  +0x0C0  raw=00000000  float=       0.000  
+
+=== [3] obj=0102DDC0 klass=0112FCEC name=ôü˜ý` ===
+  +0x008  raw=FF1C43FE  float=-207712602964008037148393127259618148352.000  
+  +0x00C  raw=00007FFF  float=       0.000  float?
+  +0x010  raw=00000001  float=       0.000  float?
+  +0x014  raw=0112EF74  float=       0.000  ptr?
+  +0x018  raw=77E3825D  float=9228870846523393870429156320215040.000  
+  +0x01C  raw=0112EF70  float=       0.000  ptr?
+  +0x020  raw=00C5C000  float=       0.000  float?
+  +0x024  raw=00000000  float=       0.000  
+  +0x028  raw=77DE9AD8  float=9029925835599977905281080213110784.000  ptr?
+  +0x02C  raw=00000001  float=       0.000  float?
+  +0x030  raw=00000001  float=       0.000  float?
+  +0x034  raw=77DE9AD8  float=9029925835599977905281080213110784.000  ptr?
+  +0x038  raw=00000020  float=       0.000  float?
+  +0x03C  raw=77DE9AD8  float=9029925835599977905281080213110784.000  ptr?
+  +0x040  raw=0010005F  float=       0.000  float?
+  +0x044  raw=00001F80  float=       0.000  float?
+  +0x048  raw=002B0033  float=       0.000  float?
+  +0x04C  raw=0053002B  float=       0.000  float?
+  +0x050  raw=0102EA10  float=       0.000  ptr?
+  +0x054  raw=00000000  float=       0.000  
+  +0x058  raw=FD6F4203  float=-19876765214530437700156510750405296128.000  
+  +0x05C  raw=00007FFF  float=       0.000  float?
+  +0x060  raw=0102EAB0  float=       0.000  ptr?
+  +0x064  raw=00000000  float=       0.000  
+  +0x068  raw=00000001  float=       0.000  float?
+  +0x06C  raw=00000000  float=       0.000  
+  +0x070  raw=00000000  float=       0.000  
+  +0x074  raw=00000000  float=       0.000  
+  +0x078  raw=00000000  float=       0.000  
+  +0x07C  raw=00000000  float=       0.000  
+  +0x080  raw=00000000  float=       0.000  
+  +0x084  raw=00000000  float=       0.000  
+  +0x088  raw=00000000  float=       0.000  
+  +0x08C  raw=00000000  float=       0.000  
+  +0x090  raw=00000000  float=       0.000  
+  +0x094  raw=00000000  float=       0.000  
+  +0x098  raw=00000000  float=       0.000  
+  +0x09C  raw=00000000  float=       0.000  
+  +0x0A0  raw=00C5C000  float=       0.000  float?
+  +0x0A4  raw=00000000  float=       0.000  
+  +0x0A8  raw=0102EB20  float=       0.000  ptr?
+  +0x0AC  raw=00000000  float=       0.000  
+  +0x0B0  raw=0112FCEC  float=       0.000  ptr?
+  +0x0B4  raw=00000000  float=       0.000  
+  +0x0B8  raw=00C5C000  float=       0.000  float?
+  +0x0BC  raw=00000000  float=       0.000  
+  +0x0C0  raw=014C0001  float=       0.000  float?
+
+=== [4] obj=0102DE70 klass=0112FCEC name=ôü˜ý` ===
+  +0x008  raw=00C5C000  float=       0.000  float?
+  +0x00C  raw=00000000  float=       0.000  
+  +0x010  raw=014C0001  float=       0.000  float?
+  +0x014  raw=000001C4  float=       0.000  float?
+  +0x018  raw=7A69CC64  float=303487675603502801161962559591415808.000  ptr?
+  +0x01C  raw=00007E3E  float=       0.000  float?
+  +0x020  raw=00000074  float=       0.000  float?
+  +0x024  raw=00000000  float=       0.000  
+  +0x028  raw=00000001  float=       0.000  float?
+  +0x02C  raw=00000000  float=       0.000  
+  +0x030  raw=00000000  float=       0.000  
+  +0x034  raw=00000000  float=       0.000  
+  +0x038  raw=00000000  float=       0.000  
+  +0x03C  raw=00000000  float=       0.000  
+  +0x040  raw=0102EA10  float=       0.000  ptr?
+  +0x044  raw=00000000  float=       0.000  
+  +0x048  raw=0102EAC0  float=       0.000  ptr?
+  +0x04C  raw=00000000  float=       0.000  
+  +0x050  raw=0112F9E4  float=       0.000  ptr?
+  +0x054  raw=00000000  float=       0.000  
+  +0x058  raw=FD6F3C65  float=-19874942332967309506277158491195965440.000  
+  +0x05C  raw=00007FFF  float=       0.000  float?
+  +0x060  raw=0102E100  float=       0.000  ptr?
+  +0x064  raw=00000000  float=       0.000  
+  +0x068  raw=00000000  float=       0.000  
+  +0x06C  raw=00000000  float=       0.000  
+  +0x070  raw=0102EAB0  float=       0.000  ptr?
+  +0x074  raw=00000000  float=       0.000  
+  +0x078  raw=00000043  float=       0.000  float?
+  +0x07C  raw=00000000  float=       0.000  
+  +0x080  raw=00000000  float=       0.000  
+  +0x084  raw=00000000  float=       0.000  
+  +0x088  raw=00000000  float=       0.000  
+  +0x08C  raw=00000000  float=       0.000  
+  +0x090  raw=00000000  float=       0.000  
+  +0x094  raw=00000000  float=       0.000  
+  +0x098  raw=00000000  float=       0.000  
+  +0x09C  raw=00000000  float=       0.000  
+  +0x0A0  raw=0102EAB0  float=       0.000  ptr?
+  +0x0A4  raw=00000000  float=       0.000  
+  +0x0A8  raw=00000000  float=       0.000  
+  +0x0AC  raw=00000000  float=       0.000  
+  +0x0B0  raw=00000000  float=       0.000  
+  +0x0B4  raw=00000000  float=       0.000  
+  +0x0B8  raw=00000000  float=       0.000  
+  +0x0BC  raw=00000000  float=       0.000  
+  +0x0C0  raw=00000000  float=       0.000  
+
+=== [5] obj=0112EC9C klass=38303078 name=? ===
+  +0x008  raw=46463D77  float=   12687.366  float?
+  +0x00C  raw=33344331  float=       0.000  float?
+  +0x010  raw=20204546  float=       0.000  float?
+  +0x014  raw=616F6C66  float=276036422763768971264.000  
+  +0x018  raw=322D3D74  float=       0.000  ptr?
+  +0x01C  raw=31373730  float=       0.000  ptr?
+  +0x020  raw=32303632  float=       0.000  float?
+  +0x024  raw=30343639  float=       0.000  float?
+  +0x028  raw=33303830  float=       0.000  ptr?
+  +0x02C  raw=38343137  float=       0.000  float?
+  +0x030  raw=31333933  float=       0.000  float?
+  +0x034  raw=35323732  float=       0.000  float?
+  +0x038  raw=38313639  float=       0.000  float?
+  +0x03C  raw=33383431  float=       0.000  float?
+  +0x040  raw=302E3235  float=       0.000  float?
+  +0x044  raw=20203030  float=       0.000  ptr?
+  +0x048  raw=20200A0D  float=       0.000  float?
+  +0x04C  raw=3078302B  float=       0.000  float?
+  +0x050  raw=3030303D  float=       0.000  float?
+  +0x054  raw=30303030  float=       0.000  ptr?
+  +0x058  raw=66202030  float=189043097958503940096000.000  ptr?
+  +0x05C  raw=74616F6C  float=71443279863152654564506831159296.000  ptr?
+  +0x060  raw=2020203D  float=       0.000  float?
+  +0x064  raw=20202020  float=       0.000  ptr?
+  +0x068  raw=30302E30  float=       0.000  ptr?
+  +0x06C  raw=0D202030  float=       0.000  ptr?
+  +0x070  raw=2B20200A  float=       0.000  float?
+  +0x074  raw=39307830  float=       0.000  ptr?
+  +0x078  raw=72202038  float=3171619305610618869100002148352.000  ptr?
+  +0x07C  raw=303D7761  float=       0.000  float?
+  +0x080  raw=30303030  float=       0.000  ptr?
+  +0x084  raw=20303030  float=       0.000  ptr?
+  +0x088  raw=6F6C6620  float=73161923867165580223515197440.000  ptr?
+  +0x08C  raw=203D7461  float=       0.000  float?
+  +0x090  raw=20202020  float=       0.000  ptr?
+  +0x094  raw=2E302020  float=       0.000  ptr?
+  +0x098  raw=20303030  float=       0.000  ptr?
+  +0x09C  raw=200A0D20  float=       0.000  ptr?
+  +0x0A0  raw=78302B20  float=14292483219004486576693751236788224.000  ptr?
+  +0x0A4  raw=20433930  float=       0.000  ptr?
+  +0x0A8  raw=77617220  float=4572584074868566262915994742685696.000  ptr?
+  +0x0AC  raw=3030303D  float=       0.000  float?
+  +0x0B0  raw=30303030  float=       0.000  ptr?
+  +0x0B4  raw=66202030  float=189043097958503940096000.000  ptr?
+  +0x0B8  raw=74616F6C  float=71443279863152654564506831159296.000  ptr?
+  +0x0BC  raw=2020203D  float=       0.000  float?
+  +0x0C0  raw=20202020  float=       0.000  ptr?
+
+=== [6] obj=0112EFD8 klass=2B20200A name= ===
+  +0x008  raw=72202034  float=3171618096684799254470827442176.000  ptr?
+  +0x00C  raw=363D7761  float=       0.000  float?
+  +0x010  raw=36463631  float=       0.000  float?
+  +0x014  raw=20363643  float=       0.000  float?
+  +0x018  raw=6F6C6620  float=73161923867165580223515197440.000  ptr?
+  +0x01C  raw=323D7461  float=       0.000  float?
+  +0x020  raw=33303637  float=       0.000  float?
+  +0x024  raw=32323436  float=       0.000  float?
+  +0x028  raw=37333637  float=       0.000  float?
+  +0x02C  raw=37393836  float=       0.000  float?
+  +0x030  raw=34363231  float=       0.000  float?
+  +0x034  raw=3030302E  float=       0.000  float?
+  +0x038  raw=0A0D2020  float=       0.000  ptr?
+  +0x03C  raw=302B2020  float=       0.000  ptr?
+  +0x040  raw=38313078  float=       0.000  ptr?
+  +0x044  raw=61722020  float=279151682252886245376.000  ptr?
+  +0x048  raw=32333D77  float=       0.000  float?
+  +0x04C  raw=44334432  float=     717.066  float?
+  +0x050  raw=20203437  float=       0.000  float?
+  +0x054  raw=616F6C66  float=276036422763768971264.000  
+  +0x058  raw=20203D74  float=       0.000  ptr?
+  +0x05C  raw=20202020  float=       0.000  ptr?
+  +0x060  raw=302E3020  float=       0.000  ptr?
+  +0x064  raw=20203030  float=       0.000  ptr?
+  +0x068  raw=3F727470  float=       0.947  ptr?
+  +0x06C  raw=20200A0D  float=       0.000  float?
+  +0x070  raw=3078302B  float=       0.000  float?
+  +0x074  raw=20204331  float=       0.000  float?
+  +0x078  raw=3D776172  float=       0.060  float?
+  +0x07C  raw=37333133  float=       0.000  float?
+  +0x080  raw=30333733  float=       0.000  float?
+  +0x084  raw=6C662020  float=1112818578138507590139641856.000  ptr?
+  +0x088  raw=3D74616F  float=       0.060  float?
+  +0x08C  raw=20202020  float=       0.000  ptr?
+  +0x090  raw=30202020  float=       0.000  ptr?
+  +0x094  raw=3030302E  float=       0.000  float?
+  +0x098  raw=74702020  float=76098804837455806931133326688256.000  ptr?
+  +0x09C  raw=0A0D3F72  float=       0.000  float?
+  +0x0A0  raw=302B2020  float=       0.000  ptr?
+  +0x0A4  raw=30323078  float=       0.000  ptr?
+  +0x0A8  raw=61722020  float=279151682252886245376.000  ptr?
+  +0x0AC  raw=32333D77  float=       0.000  float?
+  +0x0B0  raw=36333033  float=       0.000  float?
+  +0x0B4  raw=20203233  float=       0.000  float?
+  +0x0B8  raw=616F6C66  float=276036422763768971264.000  
+  +0x0BC  raw=20203D74  float=       0.000  ptr?
+  +0x0C0  raw=20203D74  float=       0.000  ptr?
+
+=== [7] obj=0112F048 klass=20200A0D name=? ===
+  +0x008  raw=20203039  float=       0.000  float?
+  +0x00C  raw=3D776172  float=       0.060  float?
+  +0x010  raw=30323033  float=       0.000  float?
+  +0x014  raw=30323032  float=       0.000  float?
+  +0x018  raw=6C662020  float=1112818578138507590139641856.000  ptr?
+  +0x01C  raw=3D74616F  float=       0.060  float?
+  +0x020  raw=20202020  float=       0.000  ptr?
+  +0x024  raw=30202020  float=       0.000  ptr?
+  +0x028  raw=3030302E  float=       0.000  float?
+  +0x02C  raw=74702020  float=76098804837455806931133326688256.000  ptr?
+  +0x030  raw=0A0D3F72  float=       0.000  float?
+  +0x034  raw=302B2020  float=       0.000  ptr?
+  +0x038  raw=34393078  float=       0.000  ptr?
+  +0x03C  raw=61722020  float=279151682252886245376.000  ptr?
+  +0x040  raw=30333D77  float=       0.000  float?
+  +0x044  raw=30333033  float=       0.000  float?
+  +0x048  raw=20204532  float=       0.000  float?
+  +0x04C  raw=616F6C66  float=276036422763768971264.000  
+  +0x050  raw=20203D74  float=       0.000  ptr?
+  +0x054  raw=20202020  float=       0.000  ptr?
+  +0x058  raw=302E3020  float=       0.000  ptr?
+  +0x05C  raw=20203030  float=       0.000  ptr?
+  +0x060  raw=616F6C66  float=276036422763768971264.000  
+  +0x064  raw=0A0D3F74  float=       0.000  ptr?
+  +0x068  raw=302B2020  float=       0.000  ptr?
+  +0x06C  raw=38393078  float=       0.000  ptr?
+  +0x070  raw=61722020  float=279151682252886245376.000  ptr?
+  +0x074  raw=34373D77  float=       0.000  float?
+  +0x078  raw=30323037  float=       0.000  float?
+  +0x07C  raw=20203032  float=       0.000  float?
+  +0x080  raw=616F6C66  float=276036422763768971264.000  
+  +0x084  raw=36373D74  float=       0.000  ptr?
+  +0x088  raw=38383930  float=       0.000  ptr?
+  +0x08C  raw=33383430  float=       0.000  ptr?
+  +0x090  raw=35353437  float=       0.000  float?
+  +0x094  raw=39363038  float=       0.000  ptr?
+  +0x098  raw=33313133  float=       0.000  float?
+  +0x09C  raw=36323333  float=       0.000  float?
+  +0x0A0  raw=32383836  float=       0.000  float?
+  +0x0A4  raw=00000003  float=       0.000  float?
+  +0x0A8  raw=00000000  float=       0.000  
+  +0x0AC  raw=B9F56100  float=      -0.000  
+  +0x0B0  raw=00000002  float=       0.000  float?
+  +0x0B4  raw=6329F1C3  float=3134920516240513433600.000  
+  +0x0B8  raw=0000001D  float=       0.000  float?
+  +0x0BC  raw=00000000  float=       0.000  
+  +0x0C0  raw=00000040  float=       0.000  float?
+
+=== [8] obj=0112F078 klass=0A0D3F72 name=? ===
+  +0x008  raw=34393078  float=       0.000  ptr?
+  +0x00C  raw=61722020  float=279151682252886245376.000  ptr?
+  +0x010  raw=30333D77  float=       0.000  float?
+  +0x014  raw=30333033  float=       0.000  float?
+  +0x018  raw=20204532  float=       0.000  float?
+  +0x01C  raw=616F6C66  float=276036422763768971264.000  
+  +0x020  raw=20203D74  float=       0.000  ptr?
+  +0x024  raw=20202020  float=       0.000  ptr?
+  +0x028  raw=302E3020  float=       0.000  ptr?
+  +0x02C  raw=20203030  float=       0.000  ptr?
+  +0x030  raw=616F6C66  float=276036422763768971264.000  
+  +0x034  raw=0A0D3F74  float=       0.000  ptr?
+  +0x038  raw=302B2020  float=       0.000  ptr?
+  +0x03C  raw=38393078  float=       0.000  ptr?
+  +0x040  raw=61722020  float=279151682252886245376.000  ptr?
+  +0x044  raw=34373D77  float=       0.000  float?
+  +0x048  raw=30323037  float=       0.000  float?
+  +0x04C  raw=20203032  float=       0.000  float?
+  +0x050  raw=616F6C66  float=276036422763768971264.000  
+  +0x054  raw=36373D74  float=       0.000  ptr?
+  +0x058  raw=38383930  float=       0.000  ptr?
+  +0x05C  raw=33383430  float=       0.000  ptr?
+  +0x060  raw=35353437  float=       0.000  float?
+  +0x064  raw=39363038  float=       0.000  ptr?
+  +0x068  raw=33313133  float=       0.000  float?
+  +0x06C  raw=36323333  float=       0.000  float?
+  +0x070  raw=32383836  float=       0.000  float?
+  +0x074  raw=00000003  float=       0.000  float?
+  +0x078  raw=00000000  float=       0.000  
+  +0x07C  raw=30302E30  float=       0.000  ptr?
+  +0x080  raw=00100000  float=       0.000  float?
+  +0x084  raw=0000000C  float=       0.000  float?
+  +0x088  raw=0000001D  float=       0.000  float?
+  +0x08C  raw=00000000  float=       0.000  
+  +0x090  raw=00000040  float=       0.000  float?
+  +0x094  raw=333D7761  float=       0.000  float?
+  +0x098  raw=33383333  float=       0.000  float?
+  +0x09C  raw=20303334  float=       0.000  ptr?
+  +0x0A0  raw=6F6C6620  float=73161923867165580223515197440.000  ptr?
+  +0x0A4  raw=203D7461  float=       0.000  float?
+  +0x0A8  raw=20202020  float=       0.000  ptr?
+  +0x0AC  raw=2E302020  float=       0.000  ptr?
+  +0x0B0  raw=20303030  float=       0.000  ptr?
+  +0x0B4  raw=72747020  float=4841593165051679172163872489472.000  ptr?
+  +0x0B8  raw=200A0D3F  float=       0.000  float?
+  +0x0BC  raw=78302B20  float=14292483219004486576693751236788224.000  ptr?
+  +0x0C0  raw=20303630  float=       0.000  ptr?
+
+=== [9] obj=0112F17C klass=66202038 name=? ===
+  +0x008  raw=2020203D  float=       0.000  float?
+  +0x00C  raw=20202020  float=       0.000  ptr?
+  +0x010  raw=30302E30  float=       0.000  ptr?
+  +0x014  raw=70202030  float=198226055484936227490103296000.000  ptr?
+  +0x018  raw=0D3F7274  float=       0.000  ptr?
+  +0x01C  raw=2B20200A  float=       0.000  float?
+  +0x020  raw=36307830  float=       0.000  ptr?
+  +0x024  raw=72202038  float=3171619305610618869100002148352.000  ptr?
+  +0x028  raw=333D7761  float=       0.000  float?
+  +0x02C  raw=33313333  float=       0.000  float?
+  +0x030  raw=20333331  float=       0.000  float?
+  +0x034  raw=6F6C6620  float=73161923867165580223515197440.000  ptr?
+  +0x038  raw=203D7461  float=       0.000  float?
+  +0x03C  raw=20202020  float=       0.000  ptr?
+  +0x040  raw=2E302020  float=       0.000  ptr?
+  +0x044  raw=20303030  float=       0.000  ptr?
+  +0x048  raw=6F6C6620  float=73161923867165580223515197440.000  ptr?
+  +0x04C  raw=0D3F7461  float=       0.000  float?
+  +0x050  raw=2B20200A  float=       0.000  float?
+  +0x054  raw=36307830  float=       0.000  ptr?
+  +0x058  raw=72202043  float=3171622630156622809330232590336.000  
+  +0x05C  raw=333D7761  float=       0.000  float?
+  +0x060  raw=33323336  float=       0.000  float?
+  +0x064  raw=20333333  float=       0.000  float?
+  +0x068  raw=6F6C6620  float=73161923867165580223515197440.000  ptr?
+  +0x06C  raw=203D7461  float=       0.000  float?
+  +0x070  raw=20202020  float=       0.000  ptr?
+  +0x074  raw=2E302020  float=       0.000  ptr?
+  +0x078  raw=20303030  float=       0.000  ptr?
+  +0x07C  raw=6F6C6620  float=73161923867165580223515197440.000  ptr?
+  +0x080  raw=0D3F7461  float=       0.000  float?
+  +0x084  raw=2B20200A  float=       0.000  float?
+  +0x088  raw=37307830  float=       0.000  ptr?
+  +0x08C  raw=72202030  float=3171616887758979639841652736000.000  ptr?
+  +0x090  raw=333D7761  float=       0.000  float?
+  +0x094  raw=33383332  float=       0.000  float?
+  +0x098  raw=20363338  float=       0.000  ptr?
+  +0x09C  raw=6F6C6620  float=73161923867165580223515197440.000  ptr?
+  +0x0A0  raw=203D7461  float=       0.000  float?
+  +0x0A4  raw=20202020  float=       0.000  ptr?
+  +0x0A8  raw=2E302020  float=       0.000  ptr?
+  +0x0AC  raw=20303030  float=       0.000  ptr?
+  +0x0B0  raw=6F6C6620  float=73161923867165580223515197440.000  ptr?
+  +0x0B4  raw=0D3F7461  float=       0.000  float?
+  +0x0B8  raw=2B20200A  float=       0.000  float?
+  +0x0BC  raw=37307830  float=       0.000  ptr?
+  +0x0C0  raw=72202034  float=3171618096684799254470827442176.000  ptr?

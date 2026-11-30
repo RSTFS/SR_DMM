@@ -1,0 +1,23 @@
+# ---- 构建产物 ----
+/build/
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.tmp
+
+# ---- 运行产物（工具自己写的日志/导出）----
+*.log
+/autotest.txt
+/scan_*.txt
+/brms_dump_*.bin
+/il2cpp_meta_*.dat
+/dm_diag_*.zip
+/fields_*.txt
+/sig_*.txt
+/srlog.log
+
+# ---- 系统垃圾 ----
+Thumbs.db
+desktop.ini

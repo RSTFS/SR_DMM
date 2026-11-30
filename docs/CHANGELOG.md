@@ -1,0 +1,39 @@
+# 变更日志
+
+只记"对维护有意义"的节点，不逐条列 bug。
+
+## v3.4 — 维护性改造（2026-11-30）
+
+- 新增 `src/core/dm_build.h`：版本串 + 构建时间，GUI 顶栏显示、DLL 日志首行 `D001` 打印
+- 新增 `src/core/dm_text.h`：宽→UTF-8 合并为一份实现（原先 GUI / dm_diag 各抄一份）
+- `README.md`、`ARCH.md` 按当前代码重写；旧版归档到 `docs/历史-*.md`
+- 新增 `docs/MAINTENANCE.md`（改动流程 / 回归清单 / 故障字典 / 技术债）
+- 新增 `tools/README.md`：标注 76 个脚本为一次性、勿重跑，列出已知失效项；脚本实体移入 `tools/legacy/`
+- 新增 `verify.bat`：一键回归（编译 → 产物 → 版本串，`full` 追加偏移再生成），版本号从 `dm_build.h` 自动读取
+- `dm_cheat.cpp` 顶部加文件导航（10 个区块），新增代码按区块归位
+- 根目录过期产物（4 个 `buildscan_*.txt`、`b.log`）归档到 `docs/archive/`
+
+## v3.3 — 高效 / 稳定 / 安全（2026-11-30）
+
+- 只读闸门下移到 `EncF` / `EncBoolField`，扫描/探针/自检一并受控
+- `Rd/RdB` 全量 SEH；`g_shm` 映射失败直接退出；共享内存校验协议版本
+- 启动时全量推送功能状态（修"勾了不生效"）
+- 删除扫描候选中的生命字段；`nethook`、PE 擦头默认关闭
+- 偏移定义统一到 `dm_shared.h`；`DM_DIAG` 从 `DM_WIPE_PE` 解耦
+
+## v3.2 — dm_meta 接通（2026-11-30）
+
+- `meta::Init` 改为懒初始化 `Ensure()`；密钥环复用 ptrmode；`ProbeRuntimeObjects` 接入「导出字段」
+
+## v3.1 — 11 处修复（2026-11-30）
+
+- 接入 `move::Init`、位移外推扣自增量、`BridgeInit` 失败置只读、扫描路径转义、`TakeFlag` 原子取走、`FindFieldsArray` 精确遍历、GUI stage 染色等
+- 详见 `SR_DMM-修复记录-v3.1.md`
+
+## v3.0 — 源码逐文件精读（2026-11-30）
+
+- 产物 `SR_DMM-源码精读-v3.md`：功能表 4 项、`FieldInfo` 20 字节布局、`move::Init` 零调用等根因定位
+
+## v2.0 — 偏移可复现性核验（2026-11-29）
+
+- 用真 Il2CppDumper 6.7.46 重跑，35/35 PASS；`dump_14132.cs` 的 `FieldDef token` 误用问题确认

@@ -1,0 +1,89 @@
+# SR_DMM
+
+dmmdzz（4399 逃跑吧少年）的 32 位 IL2CPP 外部工具：ImGui 界面 + 注入 DLL，通过共享内存通信。
+当前版本 **v3.4**（版本串在 `src/core/dm_build.h`，界面顶栏与日志首行都会打印）。
+
+> 本文只描述**代码里真实存在**的东西。历史文档（含已废弃的手动映射、外部免注入模式、热键等设计讨论）归档在 `docs/历史-README-2026-11-28.md`。
+> 维护流程、故障字典、改动清单见 `docs/MAINTENANCE.md`；架构见 `ARCH.md`。
+
+---
+
+## 一、能做什么
+
+| 功能 | 机制 | 说明 |
+|---|---|---|
+| 移动速度 100~250% | 位置驱动（放大实际位移增量） | 不写任何配置字段，见 `dm_move.cpp` |
+| 跳跃初速 3~15 | 写 `MovementProperties + 0x28` | EncFloat |
+| 跳跃间隔 0.1~2s | 写 `MovementProperties + 0x38` | EncFloat |
+| 加速倍率 100~400% | 写 `MovementProperties + 0x18` | EncFloat，字段语义待实机确认 |
+
+另有只读一侧：状态显示（生命/速度/雾距）、字段表导出、il2cpp 方法清单、BRMS 导入探测、偏移对账。
+
+## 二、目录与职责
+
+```
+src/shared/dm_shared.h      GUI↔DLL 协议 + 功能表 + 所有偏移的唯一来源
+src/core/dm_enc.h           结构定义、编译开关、与 dump.cs 的编译期对账
+src/core/dm_offsets_generated.h   由 dump.cs 自动生成（勿手改）
+src/core/dm_diag.*          日志、环形缓冲、崩溃处理、栈回溯
+src/core/dm_text.h          宽字符串→UTF-8（GUI 与日志共用）
+src/core/dm_build.h         版本串与构建时间
+src/dll/dm_ptr.*            纯指针读写层（唯一的写闸门 EncF 在这里）
+src/dll/dm_il2cpp.*         il2cpp 导出解析（类/字段/方法遍历）
+src/dll/dm_meta.*           按字段名查偏移（运行时对象探针用）
+src/dll/dm_move.*           位置驱动
+src/dll/dm_cheat.cpp        注入主流程：阶段机、命令循环、钩子、自检
+src/gui/SR_DMM.cpp          界面、进程查找、注入、ini 持久化
+tools/legacy/               一次性补丁脚本（见 tools/README.md，勿重跑）
+docs/                       维护手册、变更日志、历史归档（docs/archive/ 为过期产物）
+```
+
+## 三、构建
+
+```bat
+verify.bat       :: 一键回归：编译 → 产物 → 版本串（日常改动先跑这个）
+verify.bat full  :: 额外跑 regen：从 dump.cs 重新生成偏移头 → 校验 → 重编
+build.bat        :: 只编译
+regen.bat        :: 只做偏移再生成 + 重编
+```
+
+依赖（路径写死在脚本里，换机器要改）：
+
+| 项 | 当前值 |
+|---|---|
+| MSVC | `D:\EF\VisualStudio\VC\Auxiliary\Build\vcvars32.bat` |
+| ImGui | `D:\RS_TFS\AA\imgui-1.93.1` |
+| dump 产物 | `..\Dump\dmmdzz_dump\il2cpp_out\dump.cs` |
+
+编译参数：`/LD /MT /O2 /EHsc /W3 /utf-8 /D_WIN32_WINNT=0x0601`，32 位。
+产物被占用时会自动落到 `build\SR_DMM_ui.exe` / `build\SR_DMM_next.dll`（说明有实例在跑，先关掉再编）。
+
+## 四、运行
+
+1. 管理员运行 `build\SR_DMM.exe`；
+2. 「状态」页点 **启动并注入**（内置 `CreateProcessW` + `LoadLibraryA` + 远程线程，握手上限 1.5 秒）；
+3. 游戏进大厅后顶栏三个灯变成：注入已连接 / 密钥就绪 / 玩家对象；
+4. 「功能」页勾选即写，拖动即改，ini 自动保存（800ms 去抖）。
+
+只想看不想改：点 **只读自检**，不写任何内存。
+
+## 五、几条硬约束（改代码前先看）
+
+- **默认只读**：`g_readOnly` / `ptrmode::SetReadOnly` 置位后，`EncF`、`EncBoolField` 一律拒绝写入，诊断代码也绕不过去。
+- **写入口唯一**：功能写入只能走 `WriteFeature` → `ptrmode::SetFieldOn` → `EncF`。新增写入路径等于绕过只读闸门。
+- **偏移唯一来源**：`dm_shared.h`。改偏移先跑 `regen.bat`，`dm_enc.h` 里的 `static_assert` 会拦住不一致。
+- **协议变更要 bump**：改 `DmmShared`/`DmmCmd` 结构或功能表语义时，把 `DMM_SHM_VER` 加 1，否则旧 DLL 会被当成兼容版本继续跑。
+- **不碰服务端权威字段**：生命、金币、结算结果不进功能表；诊断扫描的候选里也不许写生命。
+- **不伪造登录凭据、不改客户端登录流程**：这条是底线，任何"绕过"需求都不做实现。
+
+## 六、出问题看哪里
+
+| 现象 | 先看 |
+|---|---|
+| 界面起来但注入失败 | `build\SR_LOG.log`（GUI 侧）；`srlog.log`（DLL 侧 D0xx） |
+| 注入成功但功能无效 | 顶栏"密钥就绪"灯；日志 `D3xx`（KeyFactory/密钥环） |
+| 游戏闪退 | `srlog.log` 里 `===== CRASH =====` 段（含 EIP/ESP 与最近 64 行） |
+| 数值改了没反应 | `D260`（写入次数/被改回次数）、`D276`（自动扫描结论） |
+| 卡顿 | `D271`（主线程钩子心跳）、`D179`（堆扫描耗时） |
+
+完整故障字典见 `docs/MAINTENANCE.md` 第四节。
