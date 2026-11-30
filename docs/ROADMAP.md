@@ -12,7 +12,7 @@
 | 源码 | 30 个源文件 + `tests\test_main.cpp`；DLL 侧最大单文件 `dm_entry.cpp` 583 行，其次 `dm_dump.cpp` 336 行 |
 | 产物 | `build\SR_DMM.exe` 776,704 B / `build\SR_DMM.dll` 188,416 B |
 | 版本控制 | git 已启用（`.gitattributes`：`* -text`，`*.bat eol=crlf`）；每块改动一次提交 |
-| 回归 | `verify.bat full` 六步：构建 / 产物 / 版本串 / 编码 / 偏移再生成 / 离线单测 |
+| 回归 | `verify.bat full` 六步：构建 / 产物 / 版本串 / 编码 / 偏移再生成 / 离线单测，第 6 步后追加负例回归（约 100 s） |
 | 编码 | 源码 UTF-8 带 BOM + LF，`.bat` 无 BOM + CRLF，规则见 `.editorconfig` |
 | 已完成拆分 | `dm_bridge`（共享内存桥）、`dm_probe`（导出与探测）、`dm_hook`（网络钩子）、`dm_feature`（功能表与自检） |
 
@@ -65,6 +65,7 @@
 - [x] 功能表涉及的每个字段偏移都由 `static_assert` 钉死（`dm_enc.h`，共 19 条）——比运行时核对更早：改错偏移直接编不过，不用等 `verify` 跑到第 5 步
 - [x] 共享内存 `layoutHash` 纳入 `DMM_FEATURES` 指纹（`DmmFeatureFingerprint()` + 17 个字段偏移常量一起并入，改偏移或改默认值不 bump 版本也能被拦）
 - [ ] 双 dump 交叉核对：`dmmdzz_dump/dump.cs` 与运行时 `fields_*.txt` 对比脚本化
+- [x] 负例回归：哈希锁 / 编码闸 / 锁文件三对用例，控制组必须绿、弄坏的必须红（2026-11-30）
 - [ ] 记录 `dump_14132.cs` 类误判案例到 `docs/`，防止后来者再用 `0x400043A` 当偏移
 
 ## P3 体验

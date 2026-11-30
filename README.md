@@ -46,6 +46,7 @@ src/dll/dm_entry.cpp        注入主流程：阶段机、命令循环、钩子�
 src/gui/SR_DMM.cpp          界面、进程查找、注入、ini 持久化
 tests/test_main.cpp         离线单测（纯逻辑，不注入）
 tools/env.bat             工具链路径唯一来源（vcvars32 / ImGui / dump.cs），换机器只改这里
+tools/negtest.bat         负例回归入口（逻辑在 tools/ps/negtest.ps1，见 docs/MAINTENANCE.md 3.6）
 tools/ps/                   PowerShell 7 工具脚本（编码检查 / BOM 归一 / 打包，见 docs/MAINTENANCE.md 3.2）
 docs/                       维护手册、变更日志、路线图、逻辑总览
 ```
@@ -59,6 +60,8 @@ build.bat        :: 只编译
 regen.bat        :: 只做偏移再生成 + 重编
 pack.bat         :: 打包发布：产物 + docs + SHA256 → dist\SR_DMM-v3.4.zip
 test.bat         :: 离线单测：字符串转换 / EncFloat / EncBool / 脱敏 / 哈希基线（不需要游戏）
+negtest.bat      :: 负例回归：证明守门真的会红（哈希锁 / 编码闸 / 锁文件），约 20s
+negtest.bat full :: 加上"产物被占用 → verify 退 2"用例，约 40s
 ```
 
 依赖路径只存在于 `tools\env.bat` 一处，换机器改它（或用同名环境变量覆盖，不改仓库）：

@@ -2,6 +2,16 @@
 
 只记"对维护有意义"的节点，不逐条列 bug。
 
+## 回归 — 负例回归：证明守门真的会红（2026-11-30，版本号仍为 v3.4）
+
+- 守门脚本最危险的失败模式是"永远绿"，它跟正常工作无法区分。新增 `tools\negtest.bat` + `tools\ps\negtest.ps1`：每道闸跑一对用例，控制组必须绿、故意弄坏的那份必须红；两种失败措辞不同（夹具坏了 vs 闸死了）
+- 用例 1 布局哈希锁：临时副本里把 `F_SUPER_JUMP` 默认值 9→10（仍在编译期约束 3..15 内，编译不报错），单测必须红在 `h == EXPECT_LAYOUT_HASH`，实测 hash `0x425BC1CF` ≠ 基线 `0x2CC4F6D7`
+- 用例 2 编码闸：合成极小 repo，干净文件 PASS；加入无 BOM 的 `.cpp` 与只有 LF 的 `.bat` 后必须按文件名报违规并退 1
+- 用例 3 产物占用：独占打开 `SR_DMM.exe` 再跑 `verify.bat`，必须退 2 并提示 `SR_DMM_ui.exe`；解锁后重编、产物复原。只在 `full` 跑，`DMM_SKIP_NEG` 防递归
+- **搭夹具时抓到一个真 bug**：`encoding-check.ps1` 在 StrictMode 下对单文件结果取 `.Count` 会抛错并退 1 —— 真实仓库 `src` 有 30 个文件所以永远是数组，这个洞一直藏着；"只有一个 .cpp 的极小仓库"必崩。已用 `@()` 强制数组
+- 接入：`verify.bat` 第 6 步单测后自动跑 negtest；`full` 追加用例 3。日常 verify 约 +20 s，full 约 100 s
+- 回归：`[ENC] PASS src=30 bat=7 doc=10 total=47`、`TOTAL 35 checks, 0 failed`、`58 passed, 0 failed`、`[NEG] PASS`
+
 ## 构建 — 工具链路径收编到 `tools\env.bat`，顺手修掉 verify 的假绿（2026-11-30，版本号仍为 v3.4）
 
 - 三个机器相关路径（vcvars32 / ImGui 树 / dump 目录）原先在 `build.bat`、`test.bat` 里各抄一遍，`regen.bat` 还靠 `..\Dump\...` 这种相对位置猜；现在只写在新增的 `tools\env.bat`，可用 `DMM_VCVARS` / `DMM_IMGUI` / `DMM_DUMP` 覆盖，换机器不动仓库
