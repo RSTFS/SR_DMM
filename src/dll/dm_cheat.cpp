@@ -367,6 +367,12 @@ static DWORD WINAPI Worker(LPVOID) {
         InterlockedExchange(&g_readOnly, 1);
         ptrmode::SetReadOnly(true);      // 下到最底层：扫描/探针/自检同样写不动
         BridgeLog("ERR 共享内存布局/版本不匹配：本次只做只读诊断，功能开关无效");
+        // 只读闸门自检：两道闸必须都真的落下，否则"只读"只是口号
+        if (g_readOnly && ptrmode::ReadOnly())
+            diag::DLOGI("D010", "只读闸门已落位（g_readOnly=1, ptrmode=只读）");
+        else
+            diag::DLOGE("D010", "只读闸门异常：g_readOnly=%ld ptrmode=%d（本次可能仍会写内存）",
+                        (long)g_readOnly, (int)ptrmode::ReadOnly());
     }
     if (g_shm) BridgeLog("DLL 已注入 pid=%lu", GetCurrentProcessId());
     if (g_shm && g_shm->logPath[0]) diag::SetPath(g_shm->logPath);
@@ -377,6 +383,9 @@ static DWORD WINAPI Worker(LPVOID) {
         diag::DLOGE("D005", "共享内存映射失败，DLL 放弃工作");
         return 0;
     }
+    // 正常启动却处于只读 = 上一轮降级留下的残留，会让"勾了但不生效"凭空出现
+    if (ptrmode::ReadOnly())
+        diag::DLOGE("D011", "启动时 ptrmode 处于只读态，功能将全部无效（检查上一轮是否 D009/D005）");
 
     for (int i = 0; i < 900 && !GetModuleHandleA("GameAssembly.dll"); ++i) {
         if (i == 0 || i == 100) diag::DLOGT("D099", "waiting GameAssembly ... %d ms", i * 100);
