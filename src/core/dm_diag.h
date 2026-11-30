@@ -10,6 +10,10 @@
 
 namespace diag {
 
+// 日志脱敏：地址只保留低 3 字节（0x00xxxxxx），日志外发时不暴露模块基址。
+// 需要完整地址时在本地打断点或临时改这里，不要把未脱敏日志发给别人。
+inline void* MaskAddr(const void* p) { return (void*)((uintptr_t)p & 0xFFFFFFu); }
+
 enum Level { LV_TRACE = 0, LV_INFO, LV_WARN, LV_ERR, LV_FATAL };
 
 // 生命周期

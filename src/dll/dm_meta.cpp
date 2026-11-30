@@ -225,7 +225,7 @@ bool Init(bool deep) {
     g_self = TryStaticInst();                       // 先用静态 Inst（便宜）
     if (!g_self && deep && g_localFlagOff) g_self = FindLocalPlayer();   // 堆扫描很贵，只有 deep 才做
     if (!g_self && deep) { g_self = FindInstanceByKlass(g_pcClass); diag::DLOGE("M007", "退回任意实例 %08X", g_self); }
-    diag::DLOGI("M003", "PlayerController=%p 实例=%08X", g_pcClass, g_self);
+    diag::DLOGI("M003", "PlayerController=%p 实例=%08X", diag::MaskAddr(g_pcClass), g_self);
 
     // 密钥环：直接复用 ptrmode 从 KeyFactory 解析出来的那一份，
     // 避免第二套 g_maxKey/g_keysPtr 与真值脱节（旧实现在这里是空壳，等于永远拿不到密钥）

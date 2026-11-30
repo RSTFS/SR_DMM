@@ -58,7 +58,7 @@ static void AddrToModule(const void* addr, char* out, size_t cb) {
     char path[MAX_PATH] = { 0 };
         wchar_t wpath[MAX_PATH] = { 0 };
     if (!GetModuleFileNameA((HMODULE)mbi.AllocationBase, path, MAX_PATH)) {
-        _snprintf_wrap(out, cb, _TRUNCATE, "?private@%p", addr); return;
+        _snprintf_wrap(out, cb, _TRUNCATE, "?private@%p", MaskAddr(addr)); return;
     }
     const char* base = strrchr(path, '\\'); base = base ? base + 1 : path;
     _snprintf_wrap(out, cb, _TRUNCATE, "%s+0x%X", base,
@@ -77,11 +77,11 @@ void DumpModuleInfo() {
                        (LPCSTR)&DumpModuleInfo, &self);
     if (!EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &need)) return;
     int n = (int)(need / sizeof(HMODULE));
-    DLOGI("D002", "modules=%d self=%p", n, (void*)self);
+    DLOGI("D002", "modules=%d self=%p", n, MaskAddr(self));
     for (int i = 0; i < n && i < 24; ++i) {
         wchar_t wname[MAX_PATH] = { 0 };
         GetModuleFileNameW(mods[i], wname, MAX_PATH);
-        DLOGT("D003", "  mod[%02d] base=%p %s", i, (void*)mods[i], W2U8Log(wname));
+        DLOGT("D003", "  mod[%02d] base=%p %s", i, MaskAddr(mods[i]), W2U8Log(wname));
     }
 }
 
@@ -101,7 +101,7 @@ static void WalkStack(int maxFrames) {
         if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) break;
         char desc[192];
         AddrToModule(ret, desc, sizeof(desc));
-        DLOGI("D802", "  frame[%02d] ret=%p  %s", i, ret, desc);
+        DLOGI("D802", "  frame[%02d] ret=%p  %s", i, MaskAddr(ret), desc);
 
         void** next = (void**)slot[-1];      // saved ebp
         if (!next || next <= slot) break;
@@ -123,7 +123,7 @@ static LONG WINAPI CrashFilter(EXCEPTION_POINTERS* ep) {
     Lock();
     fprintf(g_fp, "\n===== CRASH =====\n");
     fprintf(g_fp, "[CRASH] code=0x%08X flags=0x%X addr=%p (%s)\n",
-            er->ExceptionCode, er->ExceptionFlags, er->ExceptionAddress, where);
+            er->ExceptionCode, er->ExceptionFlags, MaskAddr(er->ExceptionAddress), where);
     if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2) {
         const char* op = er->ExceptionInformation[0] == 0 ? "READ" :
                          er->ExceptionInformation[0] == 1 ? "WRITE" : "EXEC";
@@ -244,7 +244,7 @@ void DumpBytes(const char* code, const void* addr, int n) {
     char hex[3 * 32 + 1] = { 0 };
     for (int i = 0; i < n && i < 32; ++i)
         _snprintf_wrap(hex + i * 3, sizeof(hex) - i * 3, _TRUNCATE, "%02X ", p[i]);
-    DLOGI(code, "%p: %s", addr, hex);
+    DLOGI(code, "%p: %s", MaskAddr(addr), hex);
 }
 
 bool WaitFor(const char* name, const char* code, int timeoutMs,

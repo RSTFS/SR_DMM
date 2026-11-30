@@ -34,6 +34,8 @@ where pwsh >nul 2>nul
 if errorlevel 1 (
   echo     WARN: pwsh not found, encoding check skipped
 ) else (
+  rem normalize first: generated headers may come back without BOM, fix then check
+  pwsh -NoProfile -NoLogo -ExecutionPolicy Bypass -File "tools\ps\ensure-bom.ps1" -RepoRoot "%~dp0." >nul
   pwsh -NoProfile -NoLogo -ExecutionPolicy Bypass -File "tools\ps\encoding-check.ps1" -RepoRoot "%~dp0."
   if errorlevel 1 ( echo [VERIFY] FAIL: encoding check failed & exit /b 1 )
 )

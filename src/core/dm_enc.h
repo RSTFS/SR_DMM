@@ -208,4 +208,16 @@ static_assert(dmgen::OFF_PC_VIEWPROPERTIES__FOGVIEWDISTANCE == dm::off::VIEW_FOG
 static_assert(dmgen::OFF_KEYFACTORY__MAXKEYINDEX == dm::off::KF_MAX_KEY_INDEX, "MaxKeyIndex 漂移");
 static_assert(dmgen::OFF_KEYFACTORY__S_INTXORKEY == dm::off::KF_INT_KEYS, "s_IntXorKey 漂移");
 
+// 功能表（DMM_FEATURES）里出现的每一个字段偏移，都必须被 dump.cs 生成值钉住。
+// 这比在 verify.bat 里跑运行时核对更强：任何一次编译都会检查，改错直接编不过是比回归更早的拦截。
+static_assert(dmgen::OFF_PLAYERCONTROLLER__M_TALENTPROPERTIES == dm::off::PC_TALENT, "TalentProperties 漂移");
+static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__SPEEDUPFACTOR == dm::off::MOV_SPEED_UP, "speedUpFactor 漂移");
+static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__SPEEDDOWNFACTOR == dm::off::MOV_SPEED_DOWN, "speedDownFactor 漂移");
+static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__ROTATIONFACTOR == dm::off::MOV_ROTATION, "rotationFactor 漂移");
+static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__JUMPVELOCITY == dm::off::MOV_JUMP_VELOCITY, "jumpVelocity 漂移");
+static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__JUMPVARIANCE == dm::off::MOV_JUMP_VARIANCE, "jumpVariance 漂移");
+static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__JUMPINTERVAL == dm::off::MOV_JUMP_INTERVAL, "jumpInterval 漂移");
+static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__DYINGMOVE == dm::off::MOV_DYING_MOVE, "dyingMove 漂移");
+static_assert(dmgen::OFF_PC_BATTLEPROPERTIES__MAXLIFE == dm::off::BAT_MAX_LIFE, "maxLife 漂移");
+
 } // namespace dm

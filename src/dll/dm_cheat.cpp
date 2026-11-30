@@ -76,7 +76,7 @@ static void UnlinkSelfFromPeb() {
             mod->InMemoryOrderLinks.Flink->Blink = mod->InMemoryOrderLinks.Blink;
             mod->InInitializationOrderLinks.Blink->Flink = mod->InInitializationOrderLinks.Flink;
             mod->InInitializationOrderLinks.Flink->Blink = mod->InInitializationOrderLinks.Blink;
-            diag::DLOGI("D120", "PEB unlinked self=%p", (void*)self);
+            diag::DLOGI("D120", "PEB unlinked self=%p", diag::MaskAddr(self));
             return;
         }
     }
@@ -352,7 +352,7 @@ static void InstallMainThreadWindow() {
     g_mtTimer = SetTimer(g_gameWnd, 0, 16, nullptr);     // 16ms ≈ 每帧一次
     if (!g_mtTimer) { BridgeLog("ERR SetTimer 失败"); return; }
     InterlockedExchange(&g_mtAlive, 1);
-    diag::DLOGI("D272", "主线程调度(窗口) hwnd=%p timer=%u", g_gameWnd, (unsigned)g_mtTimer);
+    diag::DLOGI("D272", "主线程调度(窗口) hwnd=%p timer=%u", diag::MaskAddr(g_gameWnd), (unsigned)g_mtTimer);
     BridgeLog("OK 主线程调度已就绪（窗口 WM_TIMER，无 IAT 修改）");
 }
 

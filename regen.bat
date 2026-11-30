@@ -6,6 +6,14 @@ set DUMP=..\Dump\dmmdzz_dump
 echo === regenerate offsets ===
 python "%DUMP%\tools\gen_offsets.py" "%DUMP%\il2cpp_out\dump.cs" "src\core"
 if errorlevel 1 ( echo [ERROR] gen_offsets failed & exit /b 1 )
+rem gen_offsets.py writes UTF-8 without BOM (and may use CRLF); normalize to BOM + LF
+where pwsh >nul 2>nul
+if errorlevel 1 (
+  echo [WARN] pwsh not found, skip BOM normalize
+) else (
+  pwsh -NoProfile -NoLogo -ExecutionPolicy Bypass -File "tools\ps\ensure-bom.ps1" -RepoRoot "%~dp0."
+)
+
 echo === verify against dump ===
 python "%DUMP%\tools\verify_offsets.py" "%DUMP%\il2cpp_out\dump.cs" | findstr /C:"TOTAL"
 echo === build ===

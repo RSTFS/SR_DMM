@@ -55,14 +55,14 @@ bool Init(DWORD pcObject) {
     void* compClass = il2::FindClass("UnityEngine", "Component");
     if (!g_tfClass || !g_v3Class || !compClass) {
         diag::DLOGE("P001", "Transform/Vector3/Component 未找到 tf=%p v3=%p comp=%p",
-                    g_tfClass, g_v3Class, compClass);
+                    diag::MaskAddr(g_tfClass), diag::MaskAddr(g_v3Class), diag::MaskAddr(compClass));
         return false;
     }
     g_mGetTrans = il2::FindMethod(compClass, "get_transform", 0);
     g_mGetPos   = il2::FindMethod(g_tfClass, "get_position", 0);
     g_mSetPos   = il2::FindMethod(g_tfClass, "set_position", 1);
     diag::DLOGI("P002", "Transform 方法: get_transform=%p get_position=%p set_position=%p",
-                g_mGetTrans, g_mGetPos, g_mSetPos);
+                diag::MaskAddr(g_mGetTrans), diag::MaskAddr(g_mGetPos), diag::MaskAddr(g_mSetPos));
     return Ready();
 }
 
