@@ -2,6 +2,14 @@
 
 只记"对维护有意义"的节点，不逐条列 bug。
 
+## 工具链 — PowerShell 7 + 编码守门（2026-11-30，版本号仍为 v3.4）
+
+- 确认本机 PowerShell 7 可用（MSIX 7.7.0，命令 `pwsh`）；`build.bat` / `regen.bat` / `verify.bat` 保持纯 cmd，不引入 PS 依赖
+- 新增 `tools\ps\encoding-check.ps1`（`#requires -Version 7.0`）：校验源码 BOM+LF、bat 无 BOM+CRLF、md/tsv/ps1 无 BOM，违规退出码 1
+- `verify.bat` 从 4 步扩到 5 步，第 4 步跑编码检查；`pwsh` 缺席时只告警，不判失败
+- 三个 `.bat` 归一为 CRLF（此前工作区是 LF，与 `.gitattributes` 的 `eol=crlf` 长期不一致）
+- 验证：`verify.bat` PASS，`[ENC] PASS checked=43 files`；构造无 BOM 的探针文件能被判 FAIL（退出码 1），删除后回到 PASS
+
 ## 编码统一 — UTF-8 BOM + LF（2026-11-30，版本号仍为 v3.4）
 
 - `src` 下 25 个 `.cpp` / `.h` 统一为 UTF-8 带 BOM，文件内容零变更（每个文件只多 3 字节 BOM，`git diff` 各 1 行）

@@ -75,6 +75,13 @@ verify.bat full           :: 动过偏移 / 游戏更新后跑，会连带 regen
 
 规则落在根目录 `.editorconfig`。批量改编码要「只换字节、不重写内容」：先 `ReadAllBytes`，再按需前插 BOM / 去 CR，最后 `WriteAllBytes`；**不要用 `Set-Content` / `Out-File`**，它们会顺手改换行、吞末尾空行，并在 5.1 下把无 BOM 文件按 ANSI 读成乱码。
 
+### 3.2 PowerShell：统一用 7
+
+- 本机已装 PowerShell 7（MSIX，7.7.0），入口命令是 `pwsh`；`powershell.exe`（5.1）只当兜底，不再作为默认选择。
+- `build.bat` / `regen.bat` / `verify.bat` 都是纯 cmd，不依赖 PowerShell；只有 `tools\ps\` 下的脚本用 PS7。
+- 新写脚本：放 `tools\ps\`，首行 `#requires -Version 7.0`，UTF-8 无 BOM + LF；调用约定 `pwsh -NoProfile -NoLogo -ExecutionPolicy Bypass -File ...`。
+- 现成脚本 `tools\ps\encoding-check.ps1`：按 `.editorconfig` 校验源码 BOM+LF、bat 无 BOM+CRLF、md/tsv/ps1 无 BOM，违规退出码 1。`verify.bat` 第 4 步自动调用；找不到 `pwsh` 时只打 `WARN` 不判失败，保证换机器也能跑。
+
 ## 四、故障字典
 
 | 码 | 位置 | 含义 / 处置 |

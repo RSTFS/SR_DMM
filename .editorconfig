@@ -8,3 +8,8 @@ end_of_line = lf
 # 批处理：CRLF，绝不带 BOM（cmd.exe 遇 BOM 会把首行当命令，报 '……' is not recognized）
 [*.{bat,cmd}]
 end_of_line = crlf
+
+# PowerShell 7 脚本：UTF-8 无 BOM + LF，首行写 #requires -Version 7.0
+[*.ps1]
+charset = utf-8
+end_of_line = lf
