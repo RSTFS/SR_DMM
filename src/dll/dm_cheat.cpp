@@ -262,7 +262,8 @@ static void MainThreadWork() {
     if (!g_shm) return;
     if (g_shm->cmd.quit) return;       // GUI 正在退出，不再动内存
     DmmCmd cmd = BridgePoll();
-    ApplyFeatures(cmd);
+    // 一帧写崩就会带崩整个游戏；异常在这里吃掉，功能下一帧再来
+    __try { ApplyFeatures(cmd); } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 
 static BOOL WINAPI Hook_PeekMessageW(LPMSG msg, HWND hwnd, UINT mn, UINT mx, UINT rm) {
@@ -485,7 +486,7 @@ static DWORD WINAPI Worker(LPVOID) {
         // 正常由主线程钩子执行写入；若主线程没跑起来，退化为后台写入
         if (g_mtAlive == 0) {
             DmmCmd cmd = BridgePoll();
-            ApplyFeatures(cmd);
+            __try { ApplyFeatures(cmd); } __except (EXCEPTION_EXECUTE_HANDLER) {}
         }
 
         DWORD rbNow = GetTickCount();

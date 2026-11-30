@@ -48,6 +48,30 @@ bool Readable(DWORD a, DWORD n) {
 }
 bool CanRead(DWORD a, DWORD n) { return Readable(a, n); }
 
+// 可读 ≠ 可写：PAGE_READONLY 能读但一写就 AV。过去 EncF 只判 CanRead 就裸写，
+// 一旦游戏把属性页改成只读（换局/GC 重排），写入会直接在游戏进程里抛访问违例。
+bool Writable(DWORD a, DWORD n) {
+    if (!a || !n) return false;
+    MEMORY_BASIC_INFORMATION mbi;
+    if (!VirtualQuery((LPCVOID)a, &mbi, sizeof(mbi))) return false;
+    if (mbi.State != MEM_COMMIT) return false;
+    if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return false;
+    const DWORD kWrite = PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+    if (!(mbi.Protect & kWrite)) return false;
+    DWORD end = (DWORD)mbi.BaseAddress + mbi.RegionSize;
+    return (a + n) <= end;
+}
+
+// 所有写内存的唯一出口：先判可写，再 SEH 兜住 VirtualQuery 与写入之间的竞态
+bool Wr32(DWORD a, DWORD v) {
+    if (!Writable(a, 4)) return false;
+    __try { *(DWORD*)a = v; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+bool WrB(DWORD a, uint8_t v) {
+    if (!Writable(a, 1)) return false;
+    __try { *(uint8_t*)a = v; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
 DWORD Rd(DWORD a) {
     if (!CanRead(a, 4)) return 0;
     // VirtualQuery 与解引用之间可能被 il2cpp GC 释放，必须 SEH 兜底
@@ -281,8 +305,7 @@ bool EncF(DWORD a, float v) {
     DWORD key = Rd(g_keys + idx * 4);
     DWORD bits = 0; memcpy(&bits, &v, 4);
     DWORD raw = bits ^ key;
-    *(DWORD*)a = raw;          // 原子写（32 位对齐）
-    return true;
+    return Wr32(a, raw);       // 原子写（32 位对齐）+ 可写判定 + SEH
 }
 bool Props(DWORD& mv, DWORD& vw, DWORD& bt) {
     mv = Rd(g_inst + PC_MOVE);
@@ -797,12 +820,11 @@ bool DecBoolField(DWORD a) {
 }
 bool EncBoolField(DWORD a, bool v) {
     if (g_ro) return false;                    // 同一道只读闸门
-    if (!Readable(a, 2)) return false;
-    uint8_t* p = (uint8_t*)a;
-    uint8_t key = p[1];
-    if (key == 0) { key = 0xA5; p[1] = key; }
-    p[0] = (uint8_t)((v ? 0x80 : 0x00) ^ key);
-    return true;
+    if (!Readable(a, 2) || !Writable(a, 2)) return false;
+    uint8_t key = 0;
+    __try { key = ((const uint8_t*)a)[1]; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    if (key == 0) { key = 0xA5; if (!WrB(a + 1, key)) return false; }
+    return WrB(a, (uint8_t)((v ? 0x80 : 0x00) ^ key));
 }
 
 void SetReadOnly(bool on) { InterlockedExchange(&g_ro, on ? 1 : 0); }
