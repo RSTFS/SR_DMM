@@ -2,6 +2,14 @@
 
 只记"对维护有意义"的节点，不逐条列 bug。
 
+## 日志脱敏 + 功能字段编译期钉死（2026-11-30，版本号仍为 v3.4）
+
+- 日志脱敏：`dm_diag.h` 新增 `inline void* MaskAddr(const void*)`（只留低 3 字节），`dm_diag.cpp` / `dm_cheat.cpp` / `dm_meta.cpp` / `dm_move.cpp` 共 11 处打地址的地方全部改走它——日志外发做支持时不再连带暴露被注入进程的完整 32 位地址
+- `dm_enc.h` 再加 9 条 `static_assert`，把功能表能写的字段全部与 `dump.cs` 生成常量对账（talent / speedUp / speedDown / rotation / jumpVelocity / jumpVariance / jumpInterval / dyingMove / maxLife），累计 19 条。配合 `/WX`，偏移写错会变成**编译错误**，不必等运行时才暴露
+- 新增 `tools\ps\ensure-bom.ps1`：`gen_offsets.py` 输出无 BOM，`regen.bat` 生成后与 `verify.bat` 第 4 步检查前各调一次，实测重生成后 `dm_offsets_generated.h` 与入库版本逐字节一致、`git status` 干净（此前每次 full 都刷出 280 行假 diff）
+- 本轮踩坑实录：脚本化改 4 个源文件用了 `UTF8Encoding($false)`，BOM 丢失，被 `[ENC] FAIL violations=4` 当场抓住——守门脚本抓自己的错，值了。凡是脚本改源码，事后必跑 `ensure-bom.ps1`
+- 验证：`verify.bat full` → `[ENC] PASS src=25 bat=3 doc=8 total=36`、`TOTAL 35 checks, 0 failed`、warnings=0 errors=0；产物 776,192 / **190,464 B**（+512 B，新增代码所致）
+
 ## 清理 — 删历史文件 + 0 警告（2026-11-30，版本号仍为 v3.4）
 
 - 删除 89 个历史文件：`tools/legacy/`（77 个一次性补丁脚本并删 `tools/README.md`）、`docs/archive/`（4 份 buildscan + `b.log`）、`docs/历史-*.md`（2 份旧版文档）、根目录 5 份旧分析稿（全量审查 / 深度分析 ×2 / 修复记录 / 源码精读）

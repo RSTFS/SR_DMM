@@ -10,7 +10,7 @@
 | 版本 | `v3.4`（`src/core/dm_build.h`，版本串写进 GUI 顶栏与 DLL 首行日志 `D001`） |
 | 结构 | 32 位 IL2CPP：`SR_DMM.exe`（ImGui GUI）+ `SR_DMM.dll`（注入件），共享内存 `Local\SR_DMM_SHM` 协议 v13 |
 | 源码 | 25 个文件；DLL 侧最大单文件 `dm_cheat.cpp` 573 行 |
-| 产物 | `build\SR_DMM.exe` 776,192 B / `build\SR_DMM.dll` 189,952 B |
+| 产物 | `build\SR_DMM.exe` 776,192 B / `build\SR_DMM.dll` 190,464 B |
 | 版本控制 | git 已启用（`.gitattributes`：`* -text`，`*.bat eol=crlf`）；每块改动一次提交 |
 | 编码 | 源码 UTF-8 带 BOM + LF，`.bat` 无 BOM + CRLF，规则见 `.editorconfig` |
 | 回归 | `verify.bat` 5 步（编译→产物→版本串→编码→偏移）；`verify.bat full` 追加偏移再生成核对 |
@@ -41,7 +41,7 @@
 - [x] 只读闸门自检：`BridgeInit` 失败后，`EncF`/`EncBoolField` 必须全部拒绝写，加一条启动断言日志 `D010`（连同 `D011` 已落地，提交 `9596800`）
 - [ ] GUI 异常退出时清理共享内存与定时器，避免"残留进程/占位"弹窗
 - [ ] Worker 退出路径统一走 `SetStage(2, ...)`，不留半初始化状态
-- [ ] 日志脱敏：地址只留低 3 字节，避免日志外泄时暴露基址
+- [x] 日志脱敏：地址只留低 3 字节，避免日志外泄时暴露基址（`dm_diag.h` 的 `MaskAddr`，11 处日志点已改）
 
 ## P1 结构（进行中）
 
@@ -55,7 +55,7 @@
 
 ## P2 正确性
 
-- [ ] `verify.bat full` 覆盖全部 4 个功能字段（现只校验结构）
+- [x] 功能表涉及的每个字段偏移都由 `static_assert` 钉死（`dm_enc.h`，共 19 条）——比运行时核对更早：改错偏移直接编不过，不用等 `verify` 跑到第 5 步
 - [x] 共享内存 `layoutHash` 纳入 `DMM_FEATURES` 指纹（`DmmFeatureFingerprint()` + 17 个字段偏移常量一起并入，改偏移或改默认值不 bump 版本也能被拦）
 - [ ] 双 dump 交叉核对：`dmmdzz_dump/dump.cs` 与运行时 `fields_*.txt` 对比脚本化
 - [ ] 记录 `dump_14132.cs` 类误判案例到 `docs/`，防止后来者再用 `0x400043A` 当偏移
