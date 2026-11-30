@@ -99,7 +99,25 @@ struct DmmShared {
 };
 #pragma pack(pop)
 
-// 布局指纹：把结构尺寸、关键字段偏移、功能数量、版本号揉成一个数。
+// 功能表指纹：把每条功能的槽位 / 字段偏移 / 类型 / 上下限 / 默认值 / 执行方式
+// 全部揉进哈希。改了功能表却忘了 bump DMM_SHM_VER 时，这里能兜住。
+inline uint32_t DmmFeatureFingerprint() {
+    uint32_t h = 2166136261u;
+#define DMM_FP(id, sec, label, unit, desc, slot, off, kind, lo, hi, def, mode) \
+    h = (h ^ (uint32_t)(slot))                 * 16777619u; \
+    h = (h ^ (uint32_t)(off))                  * 16777619u; \
+    h = (h ^ (uint32_t)(kind))                 * 16777619u; \
+    h = (h ^ (uint32_t)(int)((lo)  * 1000.0f)) * 16777619u; \
+    h = (h ^ (uint32_t)(int)((hi)  * 1000.0f)) * 16777619u; \
+    h = (h ^ (uint32_t)(int)((def) * 1000.0f)) * 16777619u; \
+    h = (h ^ (uint32_t)(mode))                 * 16777619u;
+    DMM_FEATURES(DMM_FP)
+#undef DMM_FP
+    return h;
+}
+
+// 布局指纹：结构尺寸 + 关键字段偏移 + 功能数量 + 协议版本
+//         + 功能表指纹 + 全部字段偏移常量。
 // GUI 首个写入，DLL 比对；不一致说明两边不是同一次编译，必须拒绝工作。
 inline uint32_t DmmLayoutHash() {
     uint32_t h = (uint32_t)sizeof(DmmShared);
@@ -108,5 +126,24 @@ inline uint32_t DmmLayoutHash() {
     h = h * 16777619u ^ (uint32_t)offsetof(DmmShared, layoutHash);
     h = h * 16777619u ^ (uint32_t)F_COUNT;
     h = h * 16777619u ^ (uint32_t)DMM_SHM_VER;
+    h = h * 16777619u ^ DmmFeatureFingerprint();
+    // 玩家对象与子对象偏移：这几个数字最容易被手改，逐个混进来
+    h = h * 16777619u ^ (uint32_t)PC_OFF_INST;
+    h = h * 16777619u ^ (uint32_t)PC_OFF_MOVE;
+    h = h * 16777619u ^ (uint32_t)PC_OFF_VIEW;
+    h = h * 16777619u ^ (uint32_t)PC_OFF_BATTLE;
+    h = h * 16777619u ^ (uint32_t)PC_OFF_TALENT;
+    h = h * 16777619u ^ (uint32_t)SF_OFF;
+    h = h * 16777619u ^ (uint32_t)DMM_MOV_SPEED;
+    h = h * 16777619u ^ (uint32_t)DMM_MOV_SPEED_UP;
+    h = h * 16777619u ^ (uint32_t)DMM_MOV_SPEED_DOWN;
+    h = h * 16777619u ^ (uint32_t)DMM_MOV_ROTATION;
+    h = h * 16777619u ^ (uint32_t)DMM_MOV_JUMP_VELOCITY;
+    h = h * 16777619u ^ (uint32_t)DMM_MOV_JUMP_VARIANCE;
+    h = h * 16777619u ^ (uint32_t)DMM_MOV_JUMP_INTERVAL;
+    h = h * 16777619u ^ (uint32_t)DMM_MOV_DYING_MOVE;
+    h = h * 16777619u ^ (uint32_t)DMM_BAT_LIFE;
+    h = h * 16777619u ^ (uint32_t)DMM_BAT_MAX_LIFE;
+    h = h * 16777619u ^ (uint32_t)DMM_VIEW_FOG;
     return h;
 }

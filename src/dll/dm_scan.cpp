@@ -46,9 +46,9 @@ bool SelfCheckOffsets() {
 // 功能表：与 GUI 同源（dm_shared.h 的 DMM_FEATURES）
 // ---------------------------------------------------------------------------
 enum FieldKind { FK_ABS = 0, FK_PCT = 1 };
-// FeatureDesc / g_fd / FD_N 澹版槑瑙?dm_scan.h
-
-#define DMM_AS_DESC(id, sec, label, unit, desc, slot, off, kind, lo, hi, def, mode) { id, slot, off, kind, lo, hi, def, mode },
+// FeatureDesc / g_fd / FD_N 声明见 dm_scan.h
+#define DMM_AS_DESC(id, sec, label, unit, desc, slot, off, kind, lo, hi, def, mode) \
+    { id, slot, off, kind, (float)lo, (float)hi, (float)def, mode },
 const FeatureDesc g_fd[] = { DMM_FEATURES(DMM_AS_DESC) };
 extern const int FD_N = (int)(sizeof(g_fd) / sizeof(g_fd[0]));
 
@@ -145,8 +145,8 @@ void ApplyFeatures(const DmmCmd& cmd) {
     }
 
     DWORD now = GetTickCount();
-    // 每 120ms 一轮：对被游戏重算的字段形成"持续压制"，同时统计被改回次数
-    g_lastApply = now;   // 无节流：每次进入都写
+    // 无节流：Worker 每轮进入都写，对被游戏重算的字段形成"持续压制"，同时统计被改回次数
+    g_lastApply = now;
 
     DWORD targets[1] = { self }; int tn = 1;
 

@@ -2,6 +2,15 @@
 
 只记"对维护有意义"的节点，不逐条列 bug。
 
+## 防呆 — 布局指纹纳入功能表与偏移（2026-11-30，版本号仍为 v3.4）
+
+- 新增 `DmmFeatureFingerprint()`：把每条功能的槽位 / 字段偏移 / 类型 / 上下限 / 默认值 / 执行方式揉进 FNV 哈希
+- `DmmLayoutHash()` 追加：功能表指纹 + 17 个字段偏移常量（`PC_OFF_*`、`DMM_MOV_*`、`DMM_BAT_*`、`DMM_VIEW_FOG`）
+- 效果：改偏移或改默认值却忘了 bump `DMM_SHM_VER` 时，GUI 与 DLL 也会因指纹不同而拒绝工作（DLL 侧 `stage=9` + `D009`）
+- 实测（临时探针，非改仓库）：把 `DMM_MOV_JUMP_VELOCITY` 由 `0x28` 改成 `0x2C`，`DmmLayoutHash()` 从 `2CC4F6D7` 变为 `BEABBBE7`，协议版本未动
+- 顺带修 `dm_scan.cpp`：一处乱码注释复原（"声明见 dm_scan.h"）、一条过期注释改为实情（不是"每 120ms 一轮"，是无节流每轮写）、`g_fd` 初始化加 `(float)` 显式转换消除 C4305 截断警告
+- 文档：ROADMAP 现状快照按实际更新（25 个文件 / 573 行 / 189,952 B / verify 5 步），P0 只读闸门自检与 P2 指纹两项打勾
+
 ## 工具链 — PowerShell 7 + 编码守门（2026-11-30，版本号仍为 v3.4）
 
 - 确认本机 PowerShell 7 可用（MSIX 7.7.0，命令 `pwsh`）；`build.bat` / `regen.bat` / `verify.bat` 保持纯 cmd，不引入 PS 依赖

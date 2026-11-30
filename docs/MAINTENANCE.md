@@ -112,7 +112,7 @@ verify.bat full           :: 动过偏移 / 游戏更新后跑，会连带 regen
 | 4 | GUI 侧指纹不阻断 | 现在只记日志，应禁灰功能页 |
 | 5 | `ScanByKeyword` 无缓存 | 每 4 字节比对类名，分钟级阻塞 |
 | 6 | `tools/` 76 个一次性脚本 | 已在 `tools/README.md` 标注，建议整体移入 `tools/legacy/` |
-| 7 | `DMM_FEATURES` 未进指纹 | 改偏移不 bump 版本时，新旧两侧仍互认 |
+| 7 | ~~`DMM_FEATURES` 未进指纹~~ 已完成（2026-11-30） | `DmmFeatureFingerprint()` 并入 `DmmLayoutHash`：功能表逐项字段 + 17 个偏移常量，改偏移/改默认值不 bump 版本也会被判不一致 |
 | 8 | `--auto` 自测会 `TerminateProcess` | 误触会杀掉游戏，建议加二次确认 |
 
 ## 六、禁止清单
