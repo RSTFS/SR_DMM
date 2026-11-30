@@ -6,11 +6,17 @@ if not exist build\obj mkdir build\obj
 set IMGUI=D:\RS_TFS\AA\imgui-1.93.1
 call "D:\EF\VisualStudio\VC\Auxiliary\Build\vcvars32.bat" >nul 2>&1
 
+rem vcvars on this box (VS2026 preview) sometimes leaves WindowsSDK_IncludePath empty,
+rem so INCLUDE ends up without the SDK "um" dir and cl cannot find windows.h.
+rem Rebuild it from WindowsSdkDir and prepend if missing. Idempotent.
+if not defined WindowsSDK_IncludePath set "WindowsSDK_IncludePath=%WindowsSdkDir%include\%WindowsSDKVersion%um;%WindowsSdkDir%include\%WindowsSDKVersion%ucrt;%WindowsSdkDir%include\%WindowsSDKVersion%shared;%WindowsSdkDir%include\%WindowsSDKVersion%winrt"
+echo %INCLUDE%|find /i "\um" >nul||set "INCLUDE=%WindowsSDK_IncludePath%;%INCLUDE%"
+
 rem _CRT_SECURE_NO_WARNINGS: log/format paths intentionally use the truncated
 rem _snprintf / _vsnprintf; the _s variants __fastfail on bad args, which would
 rem kill the injected game process. Reason documented in src/core/dm_diag.cpp.
 
-cl /nologo /utf-8 /LD /MT /O2 /EHsc /W3 /WX /Fo:build\obj\ /D_WIN32_WINNT=0x0601 /D_CRT_SECURE_NO_WARNINGS /I src /I src\core /I src\shared src\dll\dm_cheat.cpp src\dll\dm_bridge.cpp src\dll\dm_export.cpp src\dll\dm_hook.cpp src\dll\dm_scan.cpp src\dll\dm_ptr.cpp src\dll\dm_il2cpp.cpp src\dll\dm_meta.cpp src\dll\dm_move.cpp src\core\dm_diag.cpp /link /MACHINE:X86 /NODEFAULTLIB:OLDNAMES /OUT:build\SR_DMM.dll.tmp /PDB:build\SR_DMM.pdb user32.lib
+cl /nologo /utf-8 /LD /MT /O2 /EHsc /W3 /WX /Fo:build\obj\ /D_WIN32_WINNT=0x0601 /D_CRT_SECURE_NO_WARNINGS /I src /I src\core /I src\shared src\dll\dm_cheat.cpp src\dll\dm_bridge.cpp src\dll\dm_export.cpp src\dll\dm_hook.cpp src\dll\dm_scan.cpp src\dll\dm_ptr_state.cpp src\dll\dm_mem.cpp src\dll\dm_discover.cpp src\dll\dm_field.cpp src\dll\dm_dump.cpp src\dll\dm_il2cpp.cpp src\dll\dm_meta.cpp src\dll\dm_move.cpp src\core\dm_diag.cpp /link /MACHINE:X86 /NODEFAULTLIB:OLDNAMES /OUT:build\SR_DMM.dll.tmp /PDB:build\SR_DMM.pdb user32.lib
 if errorlevel 1 goto fail
 
 cl /nologo /utf-8 /MT /O2 /EHsc /W3 /WX /Fo:build\obj\ /D_WIN32_WINNT=0x0601 /D_CRT_SECURE_NO_WARNINGS /I src /I src\shared /I "%IMGUI%" /I "%IMGUI%\backends" src\gui\SR_DMM.cpp "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_tables.cpp" "%IMGUI%\imgui_widgets.cpp" "%IMGUI%\backends\imgui_impl_win32.cpp" "%IMGUI%\backends\imgui_impl_dx9.cpp" /link /MACHINE:X86 /NODEFAULTLIB:OLDNAMES /SUBSYSTEM:WINDOWS /OUT:build\SR_DMM.exe.tmp d3d9.lib user32.lib gdi32.lib comctl32.lib psapi.lib shell32.lib advapi32.lib dxguid.lib

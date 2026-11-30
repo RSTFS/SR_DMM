@@ -114,6 +114,48 @@ namespace off {
 
   // KeyFactory 的 Il2CppClass* 槽位（GameAssembly RVA，硬编码捷径）
   constexpr uint32_t KEYFACTORY_CLASS_SLOT_RVA = 0x60BBE90;
+  // 历史日志换算出来的旧 RVA：只作候选，命中前仍按类名复核
+  constexpr uint32_t KEYFACTORY_CLASS_SLOT_RVA_LEGACY = 0x60CBE90;
+  constexpr uint32_t PLAYERCONTROLLER_CLASS_SLOT_RVA  = 0x60D8FBC;
+
+  // Il2CppClass / Il2CppFieldInfo 布局（il2cpp_out\il2cpp.h）
+  constexpr size_t CLASS_NAME         = 0x08;   // char* name
+  constexpr size_t CLASS_PARENT       = 0x2C;   // Il2CppClass* parent
+  constexpr size_t CLASS_FIELDS       = 0x40;   // FieldInfo* fields
+  constexpr size_t CLASS_FIELD_COUNT  = 0xA8;   // Il2CppClass_2::field_count（uint16）
+  constexpr size_t FIELDINFO_NAME     = 0x00;
+  constexpr size_t FIELDINFO_OFFSET   = 0x0C;   // 注意 0x10 是 token，不是 offset
+  constexpr size_t FIELDINFO_STRIDE   = 0x14;
+
+  // EncBool 约定：真值 = raw^key == 0x80；key 为 0 时写 0xA5 兜底
+  constexpr uint8_t ENCB_TRUE         = 0x80;
+  constexpr uint8_t ENCB_DEFAULT_KEY  = 0xA5;
+
+  // TalentProperties 子字段（探针实测，dump 未给出字段名）
+  constexpr size_t TALENT_DOOR        = 0x08;
+  constexpr size_t TALENT_JAIL_DOOR   = 0x18;
+  constexpr size_t TALENT_LOCK        = 0x20;
+}
+
+// ---------------------------------------------------------------------------
+// 可读窗口：只用于 VirtualQuery 前置校验，不是字段偏移。
+// 取值 = 运行时观察到的最小可用窗口（探针实测），够覆盖要读的最后 4 字节即可。
+// ---------------------------------------------------------------------------
+namespace sz {
+  constexpr DWORD CLASS_MINI = 0x10;   // 只取 name 指针
+  constexpr DWORD CLASS      = 0x60;   // 直到 static_fields
+  constexpr DWORD SF_PROBE   = 0x40;   // 静态字段探测窗口
+  constexpr DWORD SF_LIST    = 0x30;   // 静态 List 槽位窗口
+  constexpr DWORD INST       = 0x300;  // PlayerController 实例
+  constexpr DWORD PC         = 0x220;
+  constexpr DWORD MOVE_HEAD  = 0x10;   // 到 MOV_SPEED 够用
+  constexpr DWORD MOVE       = 0x40;
+  constexpr DWORD VIEW       = 0x20;
+  constexpr DWORD BATTLE     = 0x20;
+  constexpr DWORD TALENT     = 0x40;
+  constexpr DWORD ARRAY      = 0x18;   // Il2CppArray 头 + 首个元素
+  constexpr DWORD LIST       = 0x14;   // List<T> 头
+  constexpr DWORD SUBOBJ     = 0x80;   // 子对象探测
 }
 
 // ---------------------------------------------------------------------------

@@ -59,6 +59,8 @@ bool  ProbeIl2cppApi(char* out, int cap);
 bool  DumpKeywordObjects(const char* kw, const char* outPath);
 int   ScanByKeyword(const char* kw, DWORD* out, int cap);
 void  SetOffsets(DWORD mv, DWORD vw, DWORD bt, DWORD tl, DWORD life, DWORD maxlf);
+// 哪些偏移被自动校准覆盖过（位 0..5 依次 PC_MOVE/PC_VIEW/PC_BATTLE/PC_TALENT/OFF_LIFE/OFF_MAXLIFE）
+DWORD OffsetOverrideMask();
 DWORD GetMoveOff();  DWORD GetViewOff();  DWORD GetBattleOff();
 DWORD GetTalentOff(); DWORD GetLifeOff(); DWORD GetMaxOff();
 bool  DumpClassFields(const char* className, const char* outPath);
