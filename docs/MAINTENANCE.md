@@ -98,7 +98,7 @@ zip 内含：`SR_DMM.exe`、`SR_DMM.dll`、`README.md`、`docs\*.md`、`BUILD.tx
 
 ### 3.4 离线单测（test.bat）
 
-`test.bat` 用同一套 vcvars 引导，把 `tests\test_main.cpp` 与 `dm_mem.cpp` / `dm_ptr_state.cpp` / `dm_diag.cpp` 编成一个控制台程序并运行，**不需要游戏、不注入、不碰真实进程内存**。
+`test.bat` 用 `tools\env.bat` 提供的工具链，把 `tests\test_main.cpp` 与 `dm_mem.cpp` / `dm_ptr_state.cpp` / `dm_diag.cpp` 编成一个控制台程序并运行，**不需要游戏、不注入、不碰真实进程内存**。
 
 能在离线跑的原因：`EncF/DecF` 用的是 `VirtualQuery` + 解引用，栈缓冲同样可读写，所以拿本地数组冒充"游戏对象"就能验证算法自洽。当前覆盖：UTF-16↔UTF-8 往返、EncFloat 往返（含负数/次正规/大值/索引越界）、EncBool 兜底 key、地址脱敏、非法地址必须安全返回、偏移默认值与覆盖位图、布局哈希基线。
 
@@ -106,6 +106,16 @@ zip 内含：`SR_DMM.exe`、`SR_DMM.dll`、`README.md`、`docs\*.md`、`BUILD.tx
 
 1. 加了纯逻辑函数就补一条断言，别再靠"改完编过就算"。
 2. `DmmLayoutHash()` 基线是**故意的锁**：改了偏移、功能表或协议版本，这里必然变红。那时先确认是有意改动，再把 `EXPECT_LAYOUT_HASH` 更新成新值；不要为了变绿去改断言。
+
+### 3.5 路径与工具链（`tools\env.bat`）
+
+机器相关的三个路径只写在 `tools\env.bat`：`DMM_VCVARS`（vcvars32.bat）、`DMM_IMGUI`（ImGui 源码树）、`DMM_DUMP`（dump.cs 所在目录）。三者都能用同名环境变量覆盖，所以换机器既可以改这一处，也可以只在外面 `set` 一下，不动仓库。
+
+`build.bat` / `test.bat` / `regen.bat` 的第一件事都是 `call "%~dp0tools\env.bat"`，失败即 `exit /b 1`。env.bat 做三件事：调 vcvars32 → 补 INCLUDE（`WindowsSDK_IncludePath` 被 vcvars 留空时按 `WindowsSdkDir` 重建，缺 `um` 目录则前置）→ `where cl` 确认编译器真在 PATH 上。任一步失败打 `[ENV] ERROR` 并指出是哪个变量，不再出现"编到一半 cl 找不到 windows.h"。
+
+新增脚本不要再抄 vcvars 那几行，一律 `call tools\env.bat`，然后各自检查自己需要的目录（build 查 ImGui、regen 查 dump.cs）。
+
+**批处理里的 `^&` 陷阱**：`( echo ... ^& exit /b 1 )` 并不会退出——`^` 把 `&` 转义成普通字符，echo 把 `& exit /b 1` 当文本打出来，然后继续往下跑。本轮就在这里踩到：`verify.bat` 第 6 步原来是这种写法，单测失败只打一行 FAIL，脚本继续走到 `[VERIFY] PASS` 并返回 0，等于假绿。正确写法不加 `^`：`( echo ... & exit /b 1 )`。已用"临时把 test.bat 改成必失败"的负例复验，现在退出码为 1。
 
 ## 四、故障字典
 

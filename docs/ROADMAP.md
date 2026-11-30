@@ -52,7 +52,11 @@
 - [ ] 主线程调度 → 随钩子簇合并，`MainThreadWork/Hook_PeekMessageW/InstallMainThreadHook/MtWndProc/PinSelf`
 - [x] 收敛跨文件全局：`g_paused/g_mtEnabled/g_mtAlive` + `PauseGuard` 已收进 `dm_bridge`
 - [x] 指针层拆分 → `dm_ptr_state` / `dm_mem` / `dm_discover` / `dm_field` / `dm_dump` 五个编译单元，对外 `dm_ptr.h` 零改动；偏移统一取 `dm::off`、可读窗口取 `dm::sz`（2026-11-30）
+- [x] 工具链与依赖路径收编到 `tools\env.bat`（`DMM_VCVARS` / `DMM_IMGUI` / `DMM_DUMP` 可覆盖），`build` / `test` / `regen` 不再各抄一份 vcvars 与相对路径（2026-11-30）
 - [ ] 拆分完成后 `dm_entry.cpp` 只留：`DllMain` + `Worker` 主循环 + 功能表定义
+- [ ] GUI 拆分：`ui_draw` / `ui_config` / `inject` / `main`，982 行的 `SR_DMM.cpp` 按职责切四块（切完必须实机点一遍）
+- [ ] ini 加 `schema=1`：字段改名或增删后能识别旧配置并迁移，而不是静默丢弃
+- [ ] 全局状态收成 `DmmRuntime` + `ResetForNewMatch()`：换局清理不再散落在各模块
 
 ## P2 正确性
 

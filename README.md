@@ -45,6 +45,7 @@ src/dll/dm_probe.cpp       导出与探测：BRMS 映像、il2cpp 元数据、�
 src/dll/dm_entry.cpp        注入主流程：阶段机、命令循环、钩子、自检
 src/gui/SR_DMM.cpp          界面、进程查找、注入、ini 持久化
 tests/test_main.cpp         离线单测（纯逻辑，不注入）
+tools/env.bat             工具链路径唯一来源（vcvars32 / ImGui / dump.cs），换机器只改这里
 tools/ps/                   PowerShell 7 工具脚本（编码检查 / BOM 归一 / 打包，见 docs/MAINTENANCE.md 3.2）
 docs/                       维护手册、变更日志、路线图、逻辑总览
 ```
@@ -60,13 +61,15 @@ pack.bat         :: 打包发布：产物 + docs + SHA256 → dist\SR_DMM-v3.4.z
 test.bat         :: 离线单测：字符串转换 / EncFloat / EncBool / 脱敏 / 哈希基线（不需要游戏）
 ```
 
-依赖（路径写死在脚本里，换机器要改）：
+依赖路径只存在于 `tools\env.bat` 一处，换机器改它（或用同名环境变量覆盖，不改仓库）：
 
-| 项 | 当前值 |
-|---|---|
-| MSVC | `D:\EF\VisualStudio\VC\Auxiliary\Build\vcvars32.bat` |
-| ImGui | `D:\RS_TFS\AA\imgui-1.93.1` |
-| dump 产物 | `..\Dump\dmmdzz_dump\il2cpp_out\dump.cs` |
+| 项 | 默认值 | 覆盖变量 |
+|---|---|---|
+| MSVC | `D:\EF\VisualStudio\VC\Auxiliary\Build\vcvars32.bat` | `DMM_VCVARS` |
+| ImGui | `D:\RS_TFS\AA\imgui-1.93.1` | `DMM_IMGUI` |
+| dump 目录 | `D:\RS_TFS\AA\Dump\dmmdzz_dump` | `DMM_DUMP` |
+
+`build.bat` / `test.bat` / `regen.bat` 都先 `call tools\env.bat`：它调 vcvars32，顺带做 INCLUDE 兜底（本机 vcvars 有时留空 `WindowsSDK_IncludePath`，`cl` 就找不到 `windows.h`），然后确认 `cl` 在 PATH 上；路径不对时立刻 `[ENV] ERROR` 退出，不会编到一半才炸。
 
 编译参数：`/LD /MT /O2 /EHsc /W3 /utf-8 /D_WIN32_WINNT=0x0601`，32 位。
 产物被占用时会自动落到 `build\SR_DMM_ui.exe` / `build\SR_DMM_next.dll`（说明有实例在跑，先关掉再编）。

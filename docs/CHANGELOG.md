@@ -2,6 +2,14 @@
 
 只记"对维护有意义"的节点，不逐条列 bug。
 
+## 构建 — 工具链路径收编到 `tools\env.bat`，顺手修掉 verify 的假绿（2026-11-30，版本号仍为 v3.4）
+
+- 三个机器相关路径（vcvars32 / ImGui 树 / dump 目录）原先在 `build.bat`、`test.bat` 里各抄一遍，`regen.bat` 还靠 `..\Dump\...` 这种相对位置猜；现在只写在新增的 `tools\env.bat`，可用 `DMM_VCVARS` / `DMM_IMGUI` / `DMM_DUMP` 覆盖，换机器不动仓库
+- env.bat 一处做完三件事：调 vcvars32、补 INCLUDE（原先 build/test 各一份的兜底）、`where cl` 确认编译器真在 PATH 上；失败打 `[ENV] ERROR` 并指出是哪个变量，调用方立刻退出
+- **修掉一个假绿 bug**：`verify.bat` 第 6 步用的是 `( echo ... ^& exit /b 1 )`。`^` 把 `&` 转义成普通字符，echo 把 `& exit /b 1` 当文本打出来然后继续往下跑——于是单测失败时 verify 仍会走到 `[VERIFY] PASS` 并返回 0。改成不加 `^` 的写法，用"临时让 test.bat 必失败"的负例复验，现在退出码为 1
+- 负例：`DMM_VCVARS` / `DMM_DUMP` 指向不存在的路径 → `[ENV] ERROR` / `[ERROR]` 并退出 1，不会编到一半才炸
+- 回归：`verify.bat full` → `[ENC] PASS src=30 bat=6 doc=9 total=45`、`TOTAL 35 checks, 0 failed`、`result: 58 passed, 0 failed`
+
 ## 测试 — 离线单测进 verify，顺手修掉一个真 bug（2026-11-30，版本号仍为 v3.4）
 
 - 新增 `test.bat` + `tests\test_main.cpp`：58 条断言，编译成控制台程序直接跑，不需要游戏进程（栈缓冲冒充游戏对象，`EncF/DecF` 的 `VirtualQuery` 路径照样走通）
