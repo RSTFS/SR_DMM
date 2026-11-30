@@ -3,7 +3,7 @@
 dmmdzz（4399 逃跑吧少年）的 32 位 IL2CPP 外部工具：ImGui 界面 + 注入 DLL，通过共享内存通信。
 当前版本 **v3.4**（版本串在 `src/core/dm_build.h`，界面顶栏与日志首行都会打印）。
 
-> 本文只描述**代码里真实存在**的东西。历史文档（含已废弃的手动映射、外部免注入模式、热键等设计讨论）归档在 `docs/历史-README-2026-11-28.md`。
+> 本文只描述**代码里真实存在**的东西；早期设计讨论与一次性脚本已清理，需要回溯请查 git 历史（`git log --diff-filter=D`）。
 > 维护流程、故障字典、改动清单见 `docs/MAINTENANCE.md`；架构见 `ARCH.md`；分阶段计划见 `docs/ROADMAP.md`；逻辑与策略总览见 `docs/OVERVIEW-逻辑与策略.md`。
 
 ---
@@ -38,8 +38,8 @@ src/dll/dm_hook.cpp         网络钩子：IAT 级 ws2_32 拦截 + BRMS 解析�
 src/dll/dm_export.cpp       导出与探测：BRMS 映像、il2cpp 元数据、字段表、运行时对象
 src/dll/dm_cheat.cpp        注入主流程：阶段机、命令循环、钩子、自检
 src/gui/SR_DMM.cpp          界面、进程查找、注入、ini 持久化
-tools/legacy/               一次性补丁脚本（见 tools/README.md，勿重跑）
-docs/                       维护手册、变更日志、历史归档（docs/archive/ 为过期产物）
+tools/ps/                   PowerShell 7 工具脚本（编码检查，见 docs/MAINTENANCE.md 3.2）
+docs/                       维护手册、变更日志、路线图、逻辑总览
 ```
 
 ## 三、构建

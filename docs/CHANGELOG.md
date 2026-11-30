@@ -2,6 +2,15 @@
 
 只记"对维护有意义"的节点，不逐条列 bug。
 
+## 清理 — 删历史文件 + 0 警告（2026-11-30，版本号仍为 v3.4）
+
+- 删除 89 个历史文件：`tools/legacy/`（77 个一次性补丁脚本并删 `tools/README.md`）、`docs/archive/`（4 份 buildscan + `b.log`）、`docs/历史-*.md`（2 份旧版文档）、根目录 5 份旧分析稿（全量审查 / 深度分析 ×2 / 修复记录 / 源码精读）
+- 文档去引用：`README.md` 目录树与历史说明、`ARCH.md` 已废弃表、`MAINTENANCE.md` 技术债 #6 全部改为"已删除，git 历史可查"
+- 0 警告：`build.bat` 两条 cl 加 `/D_CRT_SECURE_NO_WARNINGS`——日志与格式化路径**刻意**用截断式 `_snprintf` / `_vsnprintf`，`_s` 版在参数异常时 `__fastfail`，会直接带崩被注入的游戏进程（理由原就写在 `dm_diag.cpp` 顶部）
+- 同时加 `/WX`：警告升级为错误，从此"0 警告"由编译器守，不靠自觉
+- 验证：`build.bat` 输出 warnings=0 errors=0；`verify.bat` PASS；产物 776,192 / 189,952 B 不变；`[ENC] PASS src=25 bat=3 doc=7`
+- 回滚：本提交可用 `git revert` 整批恢复（含所有被删文件）
+
 ## 防呆 — 布局指纹纳入功能表与偏移（2026-11-30，版本号仍为 v3.4）
 
 - 新增 `DmmFeatureFingerprint()`：把每条功能的槽位 / 字段偏移 / 类型 / 上下限 / 默认值 / 执行方式揉进 FNV 哈希

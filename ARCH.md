@@ -91,7 +91,7 @@ WriteFeature() ──┴→ ptrmode::SetFieldOn() → EncF() ──[g_ro]──�
 
 | 曾经有 | 现状 | 归档 |
 |---|---|---|
-| 手动映射（manualmap / CRT shellcode / APC） | 已移除，改为 CreateRemoteThread + LoadLibrary | `docs/历史-README-2026-11-28.md` |
+| 手动映射（manualmap / CRT shellcode / APC） | 已移除，改为 CreateRemoteThread + LoadLibrary | git 历史（`git log --diff-filter=D -- docs/`） |
 | 外部免注入模式（ReadProcessMemory） | 代码中不存在 | 同上 |
 | 热键 F1~F8 | 代码中不存在 | 同上 |
 | 托管反作弊 methodPointer 补丁 | 未启用（`DM_ENABLE_PATCH` 默认 0 且无引用） | 同上 |
