@@ -122,6 +122,15 @@ void ApplyFeatures(const DmmCmd& cmd) {
     if (g_readOnly) return;
     if (!self || !g_offsetsOk) return;
 
+    // 换局检测：实例变了就丢掉上一局记下的基准值，否则百分比类功能会按旧人物的
+    // 数值换算（不崩，但写进去的数不对）。旧实例已经不存在，因此不做还原。
+    static DWORD lastInst = 0;
+    if (self != lastInst) {
+        lastInst = self;
+        for (int i = 0; i < F_COUNT; ++i) { g_captured[i] = false; g_lastWritten[i] = 0; g_failCount[i] = 0; }
+        BridgeLog("换局：实例 %08X，功能基准值重新采样", self);
+    }
+
     if (cmd.restoreAll) {
         for (int i = 0; i < FD_N; ++i) {
             const FeatureDesc& d = g_fd[i];
