@@ -1,4 +1,4 @@
-// dm_hook.cpp - IAT-level network hooks (ws2_32 capture + BRMS resolve observation)
+﻿// dm_hook.cpp - IAT-level network hooks (ws2_32 capture + BRMS resolve observation)
 #include "dm_hook.h"
 #include "dm_bridge.h"
 #include "../core/dm_diag.h"

@@ -1,4 +1,4 @@
-// 自动生成：tools/gen_offsets.py —— 不要手改
+﻿// 自动生成：tools/gen_offsets.py —— 不要手改
 // 源: il2cpp_out/dump.cs（Il2CppDumper v6.7.46 / metadata v31）
 #pragma once
 #include <stdint.h>

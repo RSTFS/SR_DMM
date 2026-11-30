@@ -1,4 +1,4 @@
-// dm_diag.cpp - 诊断日志实现（32 位 / 静态 CRT / 无 C++ 异常依赖）
+﻿// dm_diag.cpp - 诊断日志实现（32 位 / 静态 CRT / 无 C++ 异常依赖）
 // 目标：崩溃或卡死时，只看日志就能判定是 "偏移错" 还是 "注入过早"
 #include "dm_diag.h"
 #include "dm_text.h"      // dm::text::Utf8Of

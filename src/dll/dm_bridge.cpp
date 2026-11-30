@@ -1,4 +1,4 @@
-// dm_bridge.cpp - 共享内存桥的实现（GUI ↔ DLL）
+﻿// dm_bridge.cpp - 共享内存桥的实现（GUI ↔ DLL）
 // 只依赖 dm_shared 协议、日志、ptrmode 的只读状态；不依赖主流程，避免循环。
 #include "dm_bridge.h"
 #include "dm_ptr.h"

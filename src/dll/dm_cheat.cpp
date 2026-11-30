@@ -1,4 +1,4 @@
-// dm_cheat.cpp - 注入件主流程（指针模式，不调用任何 il2cpp API）
+﻿// dm_cheat.cpp - 注入件主流程（指针模式，不调用任何 il2cpp API）
 // ---------------------------------------------------------------------------
 // 文件导航（按出现顺序；新增代码请放到对应区块内，不要插队）
 //   [外部] dm_bridge.cpp   共享内存桥 BridgeInit / BridgeLog / BridgePoll / BridgePublish / SetStage / OutDir

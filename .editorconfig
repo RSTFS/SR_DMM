@@ -1,0 +1,10 @@
+root = true
+
+# C/C++ 源文件：UTF-8 带 BOM + LF（MSVC 见 BOM 即按 UTF-8 解析）
+[*.{c,cpp,h,hpp}]
+charset = utf-8-bom
+end_of_line = lf
+
+# 批处理：CRLF，绝不带 BOM（cmd.exe 遇 BOM 会把首行当命令，报 '……' is not recognized）
+[*.{bat,cmd}]
+end_of_line = crlf

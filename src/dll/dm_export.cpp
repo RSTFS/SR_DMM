@@ -1,4 +1,4 @@
-// dm_export.cpp - 导出与探测（从 dm_cheat.cpp 抽出，逻辑未改）
+﻿// dm_export.cpp - 导出与探测（从 dm_cheat.cpp 抽出，逻辑未改）
 #include "dm_export.h"
 #include "dm_bridge.h"
 #include "dm_ptr.h"

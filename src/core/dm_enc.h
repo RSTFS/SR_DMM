@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // dmmdzz / 逃跑吧少年 - 32 位 IL2CPP 结构定义与偏移表
 // 依据: analysis/深度分析_v2.md §4/§5 (Il2CppDumper 6.7.46 + global-metadata v31)
 // 编译: Win32 / MT / 静态 CRT

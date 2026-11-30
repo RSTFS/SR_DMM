@@ -1,4 +1,4 @@
-// dm_il2cpp.cpp - il2cpp 运行时 API 封装（用于"调方法"而非"写字段"）
+﻿// dm_il2cpp.cpp - il2cpp 运行时 API 封装（用于"调方法"而非"写字段"）
 #include "dm_il2cpp.h"
 #include "../core/dm_diag.h"
 #include <stdio.h>

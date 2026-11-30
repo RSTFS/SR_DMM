@@ -65,6 +65,16 @@ verify.bat full           :: 动过偏移 / 游戏更新后跑，会连带 regen
 | 6 | 换局 | 连续两局，日志出现两次 `MOVE 已接入`，无 CRASH |
 | 7 | 退出 | 关 GUI 后 DLL 收手（`quit`），游戏不受影响 |
 
+### 3.1 编码与换行（改动前先看这条）
+
+| 文件 | 编码 | 换行 | 说明 |
+|---|---|---|---|
+| `src/**/*.cpp`、`*.h` | UTF-8 **带 BOM** | LF | MSVC 见 BOM 即按 UTF-8 解析；`build.bat` 的 `/utf-8` 与之并存无冲突 |
+| `*.bat`、`*.cmd` | 纯 ASCII，**无 BOM** | CRLF | cmd.exe 遇 BOM 会把首行当命令，报 `'……' is not recognized` |
+| `*.md`、`*.tsv` | UTF-8 无 BOM | LF | 文档与偏移表，BOM 会污染解析和 diff |
+
+规则落在根目录 `.editorconfig`。批量改编码要「只换字节、不重写内容」：先 `ReadAllBytes`，再按需前插 BOM / 去 CR，最后 `WriteAllBytes`；**不要用 `Set-Content` / `Out-File`**，它们会顺手改换行、吞末尾空行，并在 5.1 下把无 BOM 文件按 ANSI 读成乱码。
+
 ## 四、故障字典
 
 | 码 | 位置 | 含义 / 处置 |

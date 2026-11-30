@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // dm_shared.h - GUI 与 SR_DMM.dll 的唯一数据源：功能表 / 偏移 / 共享内存协议
 #include <stdint.h>
 

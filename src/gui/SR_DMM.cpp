@@ -1,4 +1,4 @@
-// SR_DMM.cpp - ImGui (Win32 + D3D9) 界面
+﻿// SR_DMM.cpp - ImGui (Win32 + D3D9) 界面
 #define _WIN32_WINNT 0x0601
 #define WINVER 0x0601
 #include <windows.h>

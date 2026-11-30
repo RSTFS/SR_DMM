@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <windows.h>
 
 // 位置驱动的移动实现：不再改任何"速度配置字段"。

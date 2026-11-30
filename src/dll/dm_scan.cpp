@@ -1,4 +1,4 @@
-// dm_scan.cpp - feature table, writes, self-test, calibration, probes
+﻿// dm_scan.cpp - feature table, writes, self-test, calibration, probes
 #include "dm_scan.h"
 #include "dm_bridge.h"
 #include "dm_ptr.h"

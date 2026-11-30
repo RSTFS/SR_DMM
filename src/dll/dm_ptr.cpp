@@ -1,4 +1,4 @@
-// dm_ptr.cpp - 纯指针模式：只按 模块基址+RVA 读写，不调用任何 il2cpp API
+﻿// dm_ptr.cpp - 纯指针模式：只按 模块基址+RVA 读写，不调用任何 il2cpp API
 // 这样就避开了 thread_attach / domain / GC 这些在 ACE 环境下容易崩的调用
 #include "dm_ptr.h"
 #include "../shared/dm_shared.h"

@@ -2,6 +2,14 @@
 
 只记"对维护有意义"的节点，不逐条列 bug。
 
+## 编码统一 — UTF-8 BOM + LF（2026-11-30，版本号仍为 v3.4）
+
+- `src` 下 25 个 `.cpp` / `.h` 统一为 UTF-8 带 BOM，文件内容零变更（每个文件只多 3 字节 BOM，`git diff` 各 1 行）
+- 顺带归一换行：`dm_ptr.cpp` 原是 CRLF（索引里却是 LF），一并改 LF，`src` 下不再有 CRLF 源文件
+- 新增根目录 `.editorconfig` 锁定规则：源码 `utf-8-bom` + `lf`，`.bat` / `.cmd` 仅 `crlf`
+- `build.bat` 的 `/utf-8` 保留不动：BOM 与编译开关并存无冲突，执行字符集仍为 UTF-8，运行时窄字符串字节不变
+- 对照实验：改动前后 `SR_DMM.exe` 776,192 B、`SR_DMM.dll` 189,952 B 完全一致；`verify.bat` PASS
+
 ## 维护线 — 版本控制 + 首块拆分（2026-11-30，版本号仍为 v3.4）
 
 - 工程纳入 git：`.gitignore`（产物/日志/扫描结果不入库）、`.gitattributes`（`* -text`，禁用换行转换）

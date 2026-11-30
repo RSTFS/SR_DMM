@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <windows.h>
 
 // 元数据驱动的对象访问层：槽位(子对象)与字段(偏移)全部从 il2cpp 现查，

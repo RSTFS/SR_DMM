@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <windows.h>
 
 // 宽字符串 → UTF-8（日志与界面共用一份实现，之前 GUI / dm_diag 各抄了一份）
