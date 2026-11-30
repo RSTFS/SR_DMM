@@ -12,6 +12,7 @@
                  │  state：stage / keysOk / 玩家数值 / 日志环
  ┌───────────────┴─────────────── 游戏进程 ──────────────┐
  │  dm_bridge.cpp 共享内存桥：g_shm / 日志 / 命令 / 阶段 / 导出目录 │
+│  dm_export.cpp 导出探针：BRMS / 元数据 / 字段表 / 对象 │
 │  dm_cheat.cpp  注入件主流程                            │
  │    ├ Worker 线程：解析 → 阶段机 → 命令轮询 → 自检/扫描  │
  │    └ PeekMessageW IAT 钩子：把写内存搬回游戏主线程      │

@@ -1,2 +1,4 @@
 * -text
+*.bat text eol=crlf
+*.cmd text eol=crlf
 # 本项目仅 Windows 构建，统一不做换行转换，避免二进制与脚本被改写

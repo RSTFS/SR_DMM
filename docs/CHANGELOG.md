@@ -7,6 +7,7 @@
 - 工程纳入 git：`.gitignore`（产物/日志/扫描结果不入库）、`.gitattributes`（`* -text`，禁用换行转换）
 - 抽出共享内存桥 `src/dll/dm_bridge.h/.cpp`：`g_shm` / `g_readOnly` 改 extern，`BridgeInit` / `BridgeLog` / `BridgePoll` / `BridgePublish` / `TakeFlag` / `SetStage` / `OutDir` / `ExeDir` 独立成层
 - 调用点名称一律不变，`dm_cheat.cpp` 1628 → 1507 行，净 -121 行，行为零变更；`verify.bat` PASS
+- 抽出导出与探测簇 `src/dll/dm_export.h/.cpp`（`DumpBrms` / `DumpIl2cppMetadata` / `DoDumpFields` / `ProbeRuntimeObjects`），`dm_cheat.cpp` 再降到 1386 行
 
 ## v3.4 — 维护性改造（2026-11-30）
 
