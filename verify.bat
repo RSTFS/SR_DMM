@@ -52,6 +52,15 @@ echo [6/6] offline tests
 call test.bat
 if errorlevel 1 ( echo [VERIFY] FAIL: offline tests failed & exit /b 1 )
 
+rem 负例：证明守门真的会红。DMM_SKIP_NEG 由 negtest 自己设置，防止"锁文件测试
+rem 触发 verify、verify 又跑 negtest"的递归。
+if defined DMM_SKIP_NEG (
+  echo [neg] skipped (DMM_SKIP_NEG)
+) else (
+  if /i "%~1"=="full" ( call tools\negtest.bat full ) else ( call tools\negtest.bat )
+  if errorlevel 1 ( echo [VERIFY] FAIL: negative tests failed & exit /b 1 )
+)
+
 echo.
 echo [VERIFY] PASS
 exit /b 0

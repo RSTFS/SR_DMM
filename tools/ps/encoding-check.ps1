@@ -57,7 +57,7 @@ function Get-FilesByExt([string]$dir, [string[]]$exts, [switch]$recurse) {
 }
 
 # --- source: UTF-8 BOM + LF ------------------------------------------------
-$srcFiles = Get-FilesByExt (Join-Path $root 'src') @('.cpp', '.h') -recurse
+$srcFiles = @(Get-FilesByExt (Join-Path $root 'src') @('.cpp', '.h') -recurse)
 foreach ($f in $srcFiles) {
     $checked++
     $b = [System.IO.File]::ReadAllBytes($f.FullName)
