@@ -17,6 +17,7 @@
 #include "dm_il2cpp.h"
 #include "dm_meta.h"
 #include "dm_move.h"
+#include "dm_bridge.h"           // 共享内存桥（g_shm / BridgeLog / OutDir / SetStage …）
 #include "../core/dm_diag.h"
 #include "../core/dm_enc.h"
 #include "../core/dm_build.h"    // DMM_VERSION_STR / DMM_BUILD_TIME
@@ -31,12 +32,9 @@
 // ---------------------------------------------------------------------------
 // 共享内存（GUI 状态/命令通道）
 // ---------------------------------------------------------------------------
-static HANDLE     g_shmMap = nullptr;
-static DmmShared* g_shm = nullptr;
 static volatile long g_paused = 0;      // 1 = 暂停功能写入（自检/校准时，RAII 自动复位）
 static volatile long g_mtEnabled = 1;   // 主线程调度开关（设置页可关）
 static volatile long g_mtAlive = 0;     // 主线程调度是否已就绪
-static volatile long g_readOnly = 0;    // 1 = 共享内存布局/版本不匹配，只做只读诊断，不写游戏内存
 
 // 自检/校准期间暂停写入用。之前手工置位，任何提前 return 都会把暂停永久留下，
 // 导致之后所有功能"静默失效"（这是功能全无效的真正原因之一）。
@@ -49,81 +47,6 @@ static UINT_PTR g_mtTimer = 0;
 static WNDPROC  g_origWndProc = nullptr;
 static long       g_lastSeq = 0;
 static DWORD      g_lastPublish = 0;
-
-static void BridgeLog(const char* fmt, ...) {
-    if (!g_shm) return;
-    char body[160];
-    va_list ap; va_start(ap, fmt); _vsnprintf(body, sizeof(body) - 1, fmt, ap); va_end(ap);
-    body[sizeof(body) - 1] = 0;
-    // 原子取槽位：两个线程（Worker / SettingsThread）都会写日志，非原子自增会互相覆盖
-    uint32_t i = (uint32_t)InterlockedIncrement((volatile LONG*)&g_shm->logCount) - 1;
-    char* slot = g_shm->log[i % 48];
-    memset(slot, 0, sizeof(g_shm->log[0]));
-    strncpy_s(slot, sizeof(g_shm->log[0]), body, _TRUNCATE);
-}
-
-static bool BridgeInit() {
-    g_shmMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(DmmShared), DMM_SHM_NAME);
-    if (!g_shmMap) return false;
-    g_shm = (DmmShared*)MapViewOfFile(g_shmMap, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(DmmShared));
-    if (!g_shm) return false;
-    if (g_shm->magic == DMM_SHM_MAGIC) {
-        uint32_t mine = DmmLayoutHash();
-        if (g_shm->layoutHash == 0) {
-            g_shm->layoutHash = mine;                 // GUI 还没写，先占位
-        } else if (g_shm->layoutHash != mine) {
-            diag::DLOGE("D009", "布局指纹不一致: DLL=%08X GUI=%08X（GUI/DLL 不是同一次编译）",
-                        mine, g_shm->layoutHash);
-            g_shm->stage = 9;
-            return false;
-        }
-    }
-    if (g_shm->magic == DMM_SHM_MAGIC && g_shm->version != DMM_SHM_VER) {
-        diag::DLOGE("D009", "共享内存版本不匹配: DLL=%u GUI=%u", DMM_SHM_VER, g_shm->version);
-        return false;
-    }
-    if (g_shm->magic != DMM_SHM_MAGIC) {
-        memset(g_shm, 0, sizeof(DmmShared));
-        g_shm->magic = DMM_SHM_MAGIC;
-        g_shm->version = DMM_SHM_VER;
-    }
-    g_shm->pid = GetCurrentProcessId();
-    return true;
-}
-
-static DmmCmd BridgePoll() {
-    DmmCmd c = { 0 };
-    if (!g_shm) return c;
-    // 关键：功能开关是"状态"，必须每次读取当前值（电平触发）。
-    // 之前只在 seq 变化时返回数据，导致 seq 被消费后后续全部返回空命令，
-    // ApplyFeatures 看到 on[]=0 就把刚开启的功能当成关闭并还原 -> 功能永久无效。
-    for (int f = 0; f < F_COUNT; ++f) {
-        c.on[f]  = g_shm->cmd.on[f];
-        c.val[f] = g_shm->cmd.val[f];
-    }
-    c.restoreAll = g_shm->cmd.restoreAll;
-    c.seq = g_shm->cmd.seq;
-    return c;
-}
-
-// 脉冲命令：原子取走，避免两个线程同时执行同一个动作、并发写同一个文件
-static inline long TakeFlag(volatile long* p) { return InterlockedExchange(p, 0); }
-
-static void BridgePublish(float life, float maxLife, float speed, float fog,
-                          float baseSpeed, float baseFog) {
-    if (!g_shm) return;
-    g_shm->ready       = ptrmode::Inst() ? 1u : 0u;
-    g_shm->keysOk      = (ptrmode::KeysPtr() != 0 && ptrmode::MaxIdx() != 0) ? 1u : 0u;
-    g_shm->maxKeyIndex = ptrmode::MaxIdx();
-    g_shm->selfAddr    = ptrmode::Inst();
-    g_shm->selfLife    = life;
-    g_shm->selfMaxLife = maxLife;
-    g_shm->selfSpeed   = speed;
-    g_shm->selfFog     = fog;
-    g_shm->baseSpeed   = baseSpeed;
-    g_shm->baseFog     = baseFog;
-    InterlockedIncrement((volatile LONG*)&g_shm->frame);
-}
 
 // ---------------------------------------------------------------------------
 // PEB 摘链（隐藏模块；DM_UNLINK_PEB=1 才启用）
@@ -300,7 +223,6 @@ static void ApplyFeatures(const DmmCmd& cmd) {
 
     DWORD targets[1] = { self }; int tn = 1;
 
-
     for (int i = 0; i < FD_N; ++i) {
         const FeatureDesc& d = g_fd[i];
 
@@ -365,30 +287,9 @@ static void ApplyFeatures(const DmmCmd& cmd) {
     }
 }
 
-
-
 // ---------------------------------------------------------------------------
 // 基础工具
 // ---------------------------------------------------------------------------
-// 导出目录：优先用 GUI 指定的 outDir，否则退回自身目录
-static const char* OutDir() {
-    static char d[MAX_PATH] = { 0 };
-    if (d[0]) return d;
-    if (g_shm && g_shm->outDir[0]) { strncpy_s(d, g_shm->outDir, _TRUNCATE); return d; }
-    GetModuleFileNameA(nullptr, d, MAX_PATH);
-    char* s = strrchr(d, '\\'); if (s) *s = 0;
-    return d;
-}
-
-static const char* ExeDir() {
-    static char d[MAX_PATH] = { 0 };
-    if (d[0]) return d;
-    GetModuleFileNameA(nullptr, d, MAX_PATH);
-    char* s = strrchr(d, '\\');
-    if (s) *s = 0;
-    return d;
-}
-
 typedef NTSTATUS (WINAPI* PNT_SIT)(HANDLE, ULONG, PVOID, ULONG);
 #ifndef ThreadHideFromDebugger
 #define ThreadHideFromDebugger 17
@@ -519,12 +420,6 @@ static void DumpIl2cppMetadata() {
 // ---------------------------------------------------------------------------
 static volatile int g_dumpBrmsReq = 0, g_dumpMetaReq = 0;
 
-static void SetStage(int stage, const char* note) {
-    if (g_shm) { g_shm->stage = (uint32_t)stage; BridgeLog("%s", note); }
-    diag::DLOGI("D160", "stage=%d %s", stage, note);
-}
-
-
 #if DM_DIAG
 static void ProbeRuntimeObjects(DWORD pc);        // 定义在文件后部，按名查 m_Body/m_SpeedForAnimator 等
 #endif
@@ -596,8 +491,6 @@ static void EnsureWs2() {
     }
     g_ws2Ready = 1;
 }
-
-
 
 static volatile long g_blockReport = 0;    // 1 = 丢弃 BRMS 出站包
 static volatile long g_outHits = 0, g_inHits = 0;
@@ -848,7 +741,6 @@ static DWORD WINAPI SettingsThread(LPVOID) {
     }
 }
 
-
 // ---------------------------------------------------------------------------
 // 方案A 骨架：按"值域特征"自动识别 Movement / Battle 子对象
 // ---------------------------------------------------------------------------
@@ -914,7 +806,6 @@ static void AutoCalibrate() {
     g_offsetsOk = false;                 // 触发用新偏移重新自检
 }
 
-
 // ---------------------------------------------------------------------------
 // 功能自检：逐个试写 → 读回 → 还原，报告每个功能是否真的能写进内存
 // ---------------------------------------------------------------------------
@@ -948,7 +839,6 @@ static void SelfTestFeatures(bool writeTest) {
     }
     BridgeLog("自检完成：可写 %d 个，失败 %d 个", ok, bad);
 }
-
 
 // ---------------------------------------------------------------------------
 // 探测 BRMS 的运行时导入表（内存里已解密，静态文件是密文）
@@ -1010,7 +900,6 @@ static void ProbeBrmsImports() {
     for (int k = 0; k < 11; ++k)
         if (wantHit[k]) BridgeLog("  命中: %s", label[k]);
 }
-
 
 // ---------------------------------------------------------------------------
 // BRMS 动态解析拦截
@@ -1080,7 +969,6 @@ static void InstallBrmsResolveHooks() {
     BridgeLog(n ? "OK 已钩住 BRMS 的 LoadLibrary/GetProcAddress" : "ERR BRMS 解析钩子未挂上");
 }
 
-
 // ---------------------------------------------------------------------------
 // il2cpp 自检：解析 API → 找 PlayerController → 列出方法清单（只读）
 // ---------------------------------------------------------------------------
@@ -1120,7 +1008,6 @@ static void DumpIl2cppMethods() {
     }
     BridgeLog(done ? "OK 签名导出完成（sig_*.txt）" : "ERR 未找到任何目标类");
 }
-
 
 // ---------------------------------------------------------------------------
 // 主线程调度：把"写游戏内存"从 Worker 线程搬到游戏主线程执行
@@ -1171,7 +1058,6 @@ static void PinSelf() {
     GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
                        (LPCSTR)&PinSelf, &self);
 }
-
 
 // ---------------------------------------------------------------------------
 // 主线程调度（无钩子版）：窗口子类化 + SetTimer
@@ -1233,7 +1119,6 @@ static void InstallMainThreadWindow() {
     BridgeLog("OK 主线程调度已就绪（窗口 WM_TIMER，无 IAT 修改）");
 }
 
-
 // ---------------------------------------------------------------------------
 // 自动写入探针：就绪 3 秒后，DLL 自己写一次再读回，不需要用户点任何按钮。
 // 目的：把"命令通道没通" 与 "写入通道坏了" 两种可能彻底分开。
@@ -1265,7 +1150,6 @@ static void AutoWriteProbe() {
     }
     BridgeLog("PROBE 结束：若上面显示'写入被覆盖'，说明该字段每帧重算；若'写入有效'但游戏无感，说明字段选错");
 }
-
 
 // ---------------------------------------------------------------------------
 // 自动偏移扫描：进入对局后，逐个候选字段写入 base*1.5，按时间采样读回，
@@ -1345,7 +1229,6 @@ static void AutoSweepMatch() {
     diag::DLOGI("D276", "sweep %d/%d slot=0x%X off=0x%02X %s", g_sweepIdx, kSweepN, k.slot, k.off, cls);
 }
 
-
 // ---------------------------------------------------------------------------
 // 字段变化监视：每 400ms 采样 Movement/Battle 的若干字段，
 // 只有变化超过 5% 才记录（谁跟着人物动，一眼可见）
@@ -1379,7 +1262,6 @@ static void FieldWatch() {
     }
     inited = true;
 }
-
 
 // ---------------------------------------------------------------------------
 // 运行时移动对象探针：m_Body / m_SpeedForAnimator / m_PlayerForceMove
@@ -1532,7 +1414,6 @@ static DWORD WINAPI Worker(LPVOID) {
             DmmCmd cmd = BridgePoll();
             ApplyFeatures(cmd);
         }
-
 
         DWORD rbNow = GetTickCount();
         {
