@@ -32,18 +32,8 @@
 #include <tlhelp32.h>
 
 // ---------------------------------------------------------------------------
-// 共享内存（GUI 状态/命令通道）
+// 运行期共享状态（g_paused / g_mtEnabled / g_mtAlive / PauseGuard）见 dm_bridge.h
 // ---------------------------------------------------------------------------
-static volatile long g_paused = 0;      // 1 = 暂停功能写入（自检/校准时，RAII 自动复位）
-static volatile long g_mtEnabled = 1;   // 主线程调度开关（设置页可关）
-static volatile long g_mtAlive = 0;     // 主线程调度是否已就绪
-
-// 自检/校准期间暂停写入用。之前手工置位，任何提前 return 都会把暂停永久留下，
-// 导致之后所有功能"静默失效"（这是功能全无效的真正原因之一）。
-struct PauseGuard {
-    PauseGuard()  { InterlockedExchange(&g_paused, 1); }
-    ~PauseGuard() { InterlockedExchange(&g_paused, 0); }
-};
 static HWND     g_gameWnd = nullptr;
 static UINT_PTR g_mtTimer = 0;
 static WNDPROC  g_origWndProc = nullptr;

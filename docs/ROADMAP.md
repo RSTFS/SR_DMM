@@ -46,10 +46,10 @@
 
 - [x] 共享内存桥 → `src/dll/dm_bridge.h/.cpp`
 - [x] 导出与探测 → `src/dll/dm_export.h/.cpp`
-- [ ] 钩子簇 → `src/dll/dm_hook.cpp`：`Hook_send/WSASend/sendto/WSASendTo/recv/recvfrom/WSARecv` + `PatchIatOf/PatchModule/InstallNetHooks/InstallBrmsResolveHooks` + `EnsureWs2/CallerIsBrms/HexHead`（约 400 行）
+- [x] 钩子簇 → `src/dll/dm_hook.cpp`：`Hook_send/WSASend/sendto/WSASendTo/recv/recvfrom/WSARecv` + `PatchIatOf/PatchModule/InstallNetHooks/InstallBrmsResolveHooks` + `EnsureWs2/CallerIsBrms/HexHead`（约 400 行）
 - [ ] 自检与扫描 → `src/dll/dm_scan.cpp`：`SelfCheckOffsets/ApplyFeatures/RestoreAllFeatures/AutoCalibrate/SelfTestFeatures/AutoWriteProbe/AutoSweepMatch/FieldWatch`（约 450 行）
 - [ ] 主线程调度 → 随钩子簇合并，`MainThreadWork/Hook_PeekMessageW/InstallMainThreadHook/MtWndProc/PinSelf`
-- [ ] 收敛跨文件全局：`g_paused/g_mtEnabled/g_mtAlive` 收进 `dm_bridge` 的访问器，减少头文件互引
+- [x] 收敛跨文件全局：`g_paused/g_mtEnabled/g_mtAlive` + `PauseGuard` 已收进 `dm_bridge`
 - [ ] 拆分完成后 `dm_cheat.cpp` 只留：`DllMain` + `Worker` 主循环 + 功能表定义
 
 ## P2 正确性

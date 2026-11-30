@@ -11,6 +11,9 @@ static HANDLE g_shmMap = nullptr;      // 本进程内的映射句柄（不导�
 
 DmmShared*    g_shm = nullptr;
 volatile long g_readOnly = 0;
+volatile long g_paused = 0;
+volatile long g_mtEnabled = 1;
+volatile long g_mtAlive = 0;
 
 void BridgeLog(const char* fmt, ...) {
     if (!g_shm) return;

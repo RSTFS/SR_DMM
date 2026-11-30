@@ -33,6 +33,7 @@ src/dll/dm_il2cpp.*         il2cpp 导出解析（类/字段/方法遍历）
 src/dll/dm_meta.*           按字段名查偏移（运行时对象探针用）
 src/dll/dm_move.*           位置驱动
 src/dll/dm_bridge.cpp       共享内存桥：g_shm / 日志 / 命令拉取 / 状态推送 / 阶段机 / 导出目录
+src/dll/dm_hook.cpp         网络钩子：IAT 级 ws2_32 拦截 + BRMS 解析观测
 src/dll/dm_export.cpp       导出与探测：BRMS 映像、il2cpp 元数据、字段表、运行时对象
 src/dll/dm_cheat.cpp        注入主流程：阶段机、命令循环、钩子、自检
 src/gui/SR_DMM.cpp          界面、进程查找、注入、ini 持久化
