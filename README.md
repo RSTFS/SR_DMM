@@ -44,6 +44,7 @@ src/dll/dm_hook.cpp         网络钩子：IAT 级 ws2_32 拦截 + BRMS 解析�
 src/dll/dm_probe.cpp       导出与探测：BRMS 映像、il2cpp 元数据、字段表、运行时对象
 src/dll/dm_entry.cpp        注入主流程：阶段机、命令循环、钩子、自检
 src/gui/SR_DMM.cpp          界面、进程查找、注入、ini 持久化
+tests/test_main.cpp         离线单测（纯逻辑，不注入）
 tools/ps/                   PowerShell 7 工具脚本（编码检查 / BOM 归一 / 打包，见 docs/MAINTENANCE.md 3.2）
 docs/                       维护手册、变更日志、路线图、逻辑总览
 ```
@@ -56,6 +57,7 @@ verify.bat full  :: 额外跑 regen：从 dump.cs 重新生成偏移头 → 校�
 build.bat        :: 只编译
 regen.bat        :: 只做偏移再生成 + 重编
 pack.bat         :: 打包发布：产物 + docs + SHA256 → dist\SR_DMM-v3.4.zip
+test.bat         :: 离线单测：字符串转换 / EncFloat / EncBool / 脱敏 / 哈希基线（不需要游戏）
 ```
 
 依赖（路径写死在脚本里，换机器要改）：
@@ -91,9 +93,9 @@ pack.bat         :: 打包发布：产物 + docs + SHA256 → dist\SR_DMM-v3.4.z
 
 | 现象 | 先看 |
 |---|---|
-| 界面起来但注入失败 | `build\SR_LOG.log`（GUI 侧）；`srlog.log`（DLL 侧 D0xx） |
+| 界面起来但注入失败 | `build\SR_DMM.log`（GUI 与 DLL 写同一个文件：GUI 通过共享内存把路径交给 DLL） |
 | 注入成功但功能无效 | 顶栏"密钥就绪"灯；日志 `D3xx`（KeyFactory/密钥环） |
-| 游戏闪退 | `srlog.log` 里 `===== CRASH =====` 段（含 EIP/ESP 与最近 64 行） |
+| 游戏闪退 | `SR_DMM.log` 里 `===== CRASH =====` 段（含 EIP/ESP 与最近 64 行） |
 | 数值改了没反应 | `D260`（写入次数/被改回次数）、`D276`（自动扫描结论） |
 | 卡顿 | `D271`（主线程钩子心跳）、`D179`（堆扫描耗时） |
 

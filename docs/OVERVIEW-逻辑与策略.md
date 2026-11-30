@@ -15,7 +15,7 @@
 | GUI | `SR_DMM.exe` | 画界面、读写 ini、写命令到 shm、读状态/日志显示 |
 | 注入件 | `SR_DMM.dll` | 找指针链、写字段、导出取证、跑自检 |
 | 共享内存 | `Local\SR_DMM_SHM`（`DmmShared`，协议 v13） | 命令区 `cmd` + 状态区 + 48 条环形日志 |
-| 日志文件 | `srlog.log` / `dm_diag_*.zip` | 崩溃与回归取证 |
+| 日志文件 | `SR_DMM.log` / `dm_diag_*.zip` | 崩溃与回归取证 |
 
 **线程模型**（DLL 内）：
 
@@ -98,7 +98,7 @@
 
 | 产物 | 内容 | 用途 |
 |---|---|---|
-| `srlog.log` | `D001`~`D280` 编号日志 | 按编号定位是哪个环节 |
+| `SR_DMM.log` | `D001`~`D280` 编号日志 | 按编号定位是哪个环节 |
 | `autotest.txt` | 自动扫描分类结果 | 判断字段是"可持续/被重算/无响应" |
 | `scan_*.txt` | 视野组件（FogView/MiniMap/Vision/Visible） | 找视野相关类 |
 | `fields_*.txt` | 实例链、堆实例、类字段表 | 对偏移、找新字段 |

@@ -2,6 +2,21 @@
 
 只记"对维护有意义"的节点，不逐条列 bug。
 
+## 测试 — 离线单测进 verify，顺手修掉一个真 bug（2026-11-30，版本号仍为 v3.4）
+
+- 新增 `test.bat` + `tests\test_main.cpp`：58 条断言，编译成控制台程序直接跑，不需要游戏进程（栈缓冲冒充游戏对象，`EncF/DecF` 的 `VirtualQuery` 路径照样走通）
+- 覆盖：UTF-16↔UTF-8 往返、EncFloat 往返（负数 / 次正规 / 大值 / 索引越界）、EncBool 兜底 key 与 key 复用、`MaskAddr`、非法地址读取必须安全返回 0、偏移默认值与覆盖位图、布局哈希基线
+- **测出真 bug**：`EncF` 在密钥索引越界时回落到 0 号密钥写，但不动 `idx` 字节，写进去的是引擎解不开的值（`DecF` 读该索引直接返回 0）。改为直接拒绝写——宁可这次不生效，也不留下脏值
+- `dm_enc.h` 新增功能表编译期取值约束：每条功能 `lo ≤ def ≤ hi`、`kind/mode` 只能是 0/1
+- `verify.bat` 5 步扩到 6 步，第 6 步跑单测；`verify.bat full` → `TOTAL 35 checks 0 failed`、`result: 58 passed, 0 failed`
+
+## 命名 — 模块按职责改名，日志统一 SR_DMM.log（2026-11-30，版本号仍为 v3.4）
+
+- 五个文件名跟着历史走、跟职责无关，全部 `git mv`：`dm_cheat`→`dm_entry`（只有 DllMain + Worker）、`dm_meta`→`dm_fieldmap`、`dm_scan`→`dm_feature`、`dm_move`→`dm_motion`、`dm_export`→`dm_probe`
+- 引用同步：include、`build.bat`、README/ARCH/OVERVIEW/ROADMAP 全改；标识符与命名空间未动，属纯文件名迁移
+- 日志统一：GUI 原来写 `SR_LOG.log`，文档却一直写 `srlog.log`（该名早已不存在）。现在 GUI 与 DLL 统一 `SR_DMM.log`（GUI 通过共享内存把路径交给 DLL 合并写），无统一日志时 DLL 回退 `SR_DMM-<tag>-<pid>.log`
+- `.gitignore` 改为 `/SR_DMM*.log`，并保留旧名以便清理历史残留
+
 ## 结构 — dm_ptr 拆五件套 + 偏移单一来源（2026-11-30，版本号仍为 v3.4）
 
 - `dm_ptr.cpp` 833 行、五件事混在一个编译单元（原语 / 发现 / 访问器 / 编解码 / 诊断导出），且字段偏移同时存在于三处：90 处裸十六进制、6 个可变全局、只用 `static_assert` 引用的 `dm::off` 常量

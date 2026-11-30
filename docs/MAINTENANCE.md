@@ -53,13 +53,14 @@ verify.bat full           :: 动过偏移 / 游戏更新后跑，会连带 regen
 `verify.bat` 会自动从 `src/core/dm_build.h` 读版本串，不需要手改脚本；它的退出码：
 `0` 通过 / `1` 编译或产物缺失 / `2` 产物被占用（说明还有实例在跑，先关掉）。
 
-回归清单（每次改动至少跑前四项）：
+回归清单（每次改动至少跑前四项，能跑满就跑满）：
 
 | # | 项 | 通过标准 |
 |---|---|---|
+| 0 | 自动回归 | `verify.bat full` 六步全绿：构建 / 产物 / 版本串 / 编码 / 偏移再生成 / 离线单测 |
 | 1 | 编译 | `[OK] build\SR_DMM.exe` + `[OK] build\SR_DMM.dll`，无 error |
 | 2 | 启动 | 顶栏显示 `SR_DMM v3.4`，悬停可见构建时间 |
-| 3 | 注入 | 三灯全绿；`srlog.log` 首行有 `D001 SR_DMM v3.4 built ...` |
+| 3 | 注入 | 三灯全绿；`SR_DMM.log` 首行有 `D001 SR_DMM v3.4 built ...` |
 | 4 | 只读自检 | 日志出现自检段落，无 `ERR`，游戏不卡 |
 | 5 | 功能 | 勾选后数值变化；关掉后回到原值 |
 | 6 | 换局 | 连续两局，日志出现两次 `MOVE 已接入`，无 CRASH |
@@ -94,6 +95,17 @@ zip 内含：`SR_DMM.exe`、`SR_DMM.dll`、`README.md`、`docs\*.md`、`BUILD.tx
 它有三道闸：产物不存在 → 退出码 2 并提示先 `build.bat`；exe/dll 二进制里不含 `DMM_VERSION_STR` → 说明产物是旧的，拒绝打包；README 里没提到该版本串 → 视为版本漂移，拒绝打包。负例验证过：`-Version v9.9` 直接 `FAIL: SR_DMM.exe does not contain v9.9`。
 
 发版清单（顺序别乱）：① 改 `src\core\dm_build.h` 的 `DMM_VERSION_STR` ② 改 `README.md` 首行"当前版本" ③ 若动了偏移/默认值/功能表，bump `DMM_SHM_VER` ④ `verify.bat full` 全绿 ⑤ `pack.bat` ⑥ `git tag vX.Y`。
+
+### 3.4 离线单测（test.bat）
+
+`test.bat` 用同一套 vcvars 引导，把 `tests\test_main.cpp` 与 `dm_mem.cpp` / `dm_ptr_state.cpp` / `dm_diag.cpp` 编成一个控制台程序并运行，**不需要游戏、不注入、不碰真实进程内存**。
+
+能在离线跑的原因：`EncF/DecF` 用的是 `VirtualQuery` + 解引用，栈缓冲同样可读写，所以拿本地数组冒充"游戏对象"就能验证算法自洽。当前覆盖：UTF-16↔UTF-8 往返、EncFloat 往返（含负数/次正规/大值/索引越界）、EncBool 兜底 key、地址脱敏、非法地址必须安全返回、偏移默认值与覆盖位图、布局哈希基线。
+
+两条规矩：
+
+1. 加了纯逻辑函数就补一条断言，别再靠"改完编过就算"。
+2. `DmmLayoutHash()` 基线是**故意的锁**：改了偏移、功能表或协议版本，这里必然变红。那时先确认是有意改动，再把 `EXPECT_LAYOUT_HASH` 更新成新值；不要为了变绿去改断言。
 
 ## 四、故障字典
 

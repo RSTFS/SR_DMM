@@ -9,11 +9,11 @@
 |---|---|
 | 版本 | `v3.4`（`src/core/dm_build.h`，版本串写进 GUI 顶栏与 DLL 首行日志 `D001`） |
 | 结构 | 32 位 IL2CPP：`SR_DMM.exe`（ImGui GUI）+ `SR_DMM.dll`（注入件），共享内存 `Local\SR_DMM_SHM` 协议 v13 |
-| 源码 | 30 个文件；DLL 侧最大单文件 `dm_entry.cpp` 583 行，其次 `dm_dump.cpp` 336 行 |
+| 源码 | 30 个源文件 + `tests\test_main.cpp`；DLL 侧最大单文件 `dm_entry.cpp` 583 行，其次 `dm_dump.cpp` 336 行 |
 | 产物 | `build\SR_DMM.exe` 776,704 B / `build\SR_DMM.dll` 188,416 B |
 | 版本控制 | git 已启用（`.gitattributes`：`* -text`，`*.bat eol=crlf`）；每块改动一次提交 |
+| 回归 | `verify.bat full` 六步：构建 / 产物 / 版本串 / 编码 / 偏移再生成 / 离线单测 |
 | 编码 | 源码 UTF-8 带 BOM + LF，`.bat` 无 BOM + CRLF，规则见 `.editorconfig` |
-| 回归 | `verify.bat` 5 步（编译→产物→版本串→编码→偏移）；`verify.bat full` 追加偏移再生成核对 |
 | 已完成拆分 | `dm_bridge`（共享内存桥）、`dm_probe`（导出与探测）、`dm_hook`（网络钩子）、`dm_feature`（功能表与自检） |
 
 ## 指导原则
@@ -56,6 +56,8 @@
 
 ## P2 正确性
 
+- [x] 离线单测进 `verify.bat` 第 6 步：58 条断言覆盖编解码 / 脱敏 / 默认值 / 哈希基线，改坏纯逻辑立刻变红（2026-11-30）
+- [x] 功能表取值范围也是编译期断言（`lo ≤ def ≤ hi`、`kind/mode ∈ {0,1}`）
 - [x] 功能表涉及的每个字段偏移都由 `static_assert` 钉死（`dm_enc.h`，共 19 条）——比运行时核对更早：改错偏移直接编不过，不用等 `verify` 跑到第 5 步
 - [x] 共享内存 `layoutHash` 纳入 `DMM_FEATURES` 指纹（`DmmFeatureFingerprint()` + 17 个字段偏移常量一起并入，改偏移或改默认值不 bump 版本也能被拦）
 - [ ] 双 dump 交叉核对：`dmmdzz_dump/dump.cs` 与运行时 `fields_*.txt` 对比脚本化
