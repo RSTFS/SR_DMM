@@ -10,6 +10,7 @@
 - 抽出导出与探测簇 `src/dll/dm_export.h/.cpp`（`DumpBrms` / `DumpIl2cppMetadata` / `DoDumpFields` / `ProbeRuntimeObjects`），`dm_cheat.cpp` 再降到 1386 行
 - 抽出网络钩子层 `src/dll/dm_hook.h/.cpp`（IAT 级 ws2_32 拦截 + BRMS 动态解析观测 + 导入表探测），`dm_cheat.cpp` 降到 1029 行
 - `g_paused` / `g_mtEnabled` / `g_mtAlive` 与 `PauseGuard` 收进 `dm_bridge`，成为跨模块唯一真值
+- 抽出功能表与自检层 `src/dll/dm_scan.h/.cpp`（451 行）：`FeatureDesc` / `g_fd` / `SelfCheckOffsets` / `ApplyFeatures` / `RestoreAllFeatures` / `AutoCalibrate` / `SelfTestFeatures` / `AutoWriteProbe` / `AutoSweepMatch` / `FieldWatch`；`dm_cheat.cpp` 降到 574 行（P1 门禁 ≤600 达成）
 
 ## v3.4 — 维护性改造（2026-11-30）
 
