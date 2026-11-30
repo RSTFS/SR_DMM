@@ -2,6 +2,12 @@
 
 只记"对维护有意义"的节点，不逐条列 bug。
 
+## 维护线 — 版本控制 + 首块拆分（2026-11-30，版本号仍为 v3.4）
+
+- 工程纳入 git：`.gitignore`（产物/日志/扫描结果不入库）、`.gitattributes`（`* -text`，禁用换行转换）
+- 抽出共享内存桥 `src/dll/dm_bridge.h/.cpp`：`g_shm` / `g_readOnly` 改 extern，`BridgeInit` / `BridgeLog` / `BridgePoll` / `BridgePublish` / `TakeFlag` / `SetStage` / `OutDir` / `ExeDir` 独立成层
+- 调用点名称一律不变，`dm_cheat.cpp` 1628 → 1507 行，净 -121 行，行为零变更；`verify.bat` PASS
+
 ## v3.4 — 维护性改造（2026-11-30）
 
 - 新增 `src/core/dm_build.h`：版本串 + 构建时间，GUI 顶栏显示、DLL 日志首行 `D001` 打印

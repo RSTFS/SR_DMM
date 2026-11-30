@@ -11,7 +11,8 @@
                  │  cmd：开关/数值/一次性请求 + seq
                  │  state：stage / keysOk / 玩家数值 / 日志环
  ┌───────────────┴─────────────── 游戏进程 ──────────────┐
- │  dm_cheat.cpp  注入件主流程                            │
+ │  dm_bridge.cpp 共享内存桥：g_shm / 日志 / 命令 / 阶段 / 导出目录 │
+│  dm_cheat.cpp  注入件主流程                            │
  │    ├ Worker 线程：解析 → 阶段机 → 命令轮询 → 自检/扫描  │
  │    └ PeekMessageW IAT 钩子：把写内存搬回游戏主线程      │
  │  dm_ptr.cpp    纯指针读写（模块基址+RVA，不调 il2cpp API）│

@@ -32,6 +32,7 @@ src/dll/dm_ptr.*            纯指针读写层（唯一的写闸门 EncF 在这�
 src/dll/dm_il2cpp.*         il2cpp 导出解析（类/字段/方法遍历）
 src/dll/dm_meta.*           按字段名查偏移（运行时对象探针用）
 src/dll/dm_move.*           位置驱动
+src/dll/dm_bridge.cpp       共享内存桥：g_shm / 日志 / 命令拉取 / 状态推送 / 阶段机 / 导出目录
 src/dll/dm_cheat.cpp        注入主流程：阶段机、命令循环、钩子、自检
 src/gui/SR_DMM.cpp          界面、进程查找、注入、ini 持久化
 tools/legacy/               一次性补丁脚本（见 tools/README.md，勿重跑）
