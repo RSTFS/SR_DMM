@@ -262,4 +262,13 @@ static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__JUMPINTERVAL == dm::off::MOV_JUM
 static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__DYINGMOVE == dm::off::MOV_DYING_MOVE, "dyingMove 漂移");
 static_assert(dmgen::OFF_PC_BATTLEPROPERTIES__MAXLIFE == dm::off::BAT_MAX_LIFE, "maxLife 漂移");
 
+// 功能表自身的取值约束也做成编译期断言：下限 ≤ 默认 ≤ 上限，类型/执行方式只能是 0/1。
+// 改功能表时手滑把默认值写到范围外，编不过，比运行时被限幅悄悄改掉更容易发现。
+#define DMM_RANGE_CHECK(id, grp, name, unit, desc, slot, off, kind, lo, hi, def, mode) \
+    static_assert((lo) <= (def) && (def) <= (hi), #id " 的默认值不在 [lo,hi] 内"); \
+    static_assert((kind) == 0 || (kind) == 1, #id " 的类型只能是 0(绝对值)/1(百分比)"); \
+    static_assert((mode) == 0 || (mode) == 1, #id " 的执行方式只能是 0(写字段)/1(位置驱动)");
+DMM_FEATURES(DMM_RANGE_CHECK)
+#undef DMM_RANGE_CHECK
+
 } // namespace dm

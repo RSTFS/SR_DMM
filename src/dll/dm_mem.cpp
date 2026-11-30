@@ -84,9 +84,12 @@ bool EncF(DWORD a, float v) {
     if (g_ro) return false;                    // 只读闸门：一处拦住全部浮点写入
     if (!CanRead(a, 8) || !g_maxIdx) return false;
     // 用"当前 idx"对应的密钥重新编码 raw，只做一次 4 字节写入：
-    // 这样 (raw, idx) 永远自洽，游戏线程不会读到中间态
+    // 这样 (raw, idx) 永远自洽，游戏线程不会读到中间态。
+    // idx 越界说明偏移解析错了：以前回落到 0 号密钥写，但 idx 字节不动，
+    // 结果写进去的是引擎读不出来的值（DecF 会因 idx 越界直接返回 0）。
+    // 现在直接拒绝写，宁可这次不生效，也不留下一个解不开的值。
     uint8_t idx = RdB(a + 4);
-    if (idx >= g_maxIdx) idx = 0;
+    if (idx >= g_maxIdx) return false;
     DWORD key = Rd(g_keys + idx * 4);
     DWORD bits = 0; memcpy(&bits, &v, 4);
     DWORD raw = bits ^ key;
