@@ -184,7 +184,8 @@ function Test-Case3 {
     Remove-Item -LiteralPath (Join-Path $root 'build\SR_DMM_ui.exe') -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $root 'build\SR_DMM_next.dll') -ErrorAction SilentlyContinue
     $b = Cmd ('cd /d "' + $root + '" && build.bat')
-    Check 'artifacts restored afterwards' (($b.Code -eq 0) -and (Test-Path -LiteralPath $exe)) ('exit=' + $b.Code)
+    $dll = Join-Path $root 'build\SR_DMM.dll'
+    Check 'artifacts restored afterwards' (($b.Code -eq 0) -and (Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $dll)) ('exit=' + $b.Code)
 }
 
 # ---------------------------------------------------------------------------

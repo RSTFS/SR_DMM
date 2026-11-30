@@ -23,11 +23,13 @@ rem 替换 EXE（被占用时输出备用名）
 del /f /q build\SR_DMM.exe >nul 2>&1
 if exist "build\SR_DMM.exe" goto exe_next
 move /y build\SR_DMM.exe.tmp build\SR_DMM.exe >nul
+if not exist "build\SR_DMM.exe" ( echo [FAIL] move failed: build\SR_DMM.exe.tmp to build\SR_DMM.exe & exit /b 1 )
 echo [OK] build\SR_DMM.exe
 goto dll_step
 
 :exe_next
 move /y build\SR_DMM.exe.tmp build\SR_DMM_ui.exe >nul
+if not exist "build\SR_DMM_ui.exe" ( echo [FAIL] move failed: build\SR_DMM.exe.tmp to build\SR_DMM_ui.exe & exit /b 1 )
 echo [!] SR_DMM.exe 被占用（程序在跑），已输出 build\SR_DMM_ui.exe
 
 :dll_step
@@ -35,11 +37,13 @@ rem 替换 DLL（被占用时输出备用名）
 del /f /q build\SR_DMM.dll >nul 2>&1
 if exist "build\SR_DMM.dll" goto dll_next
 move /y build\SR_DMM.dll.tmp build\SR_DMM.dll >nul
+if not exist "build\SR_DMM.dll" ( echo [FAIL] move failed: build\SR_DMM.dll.tmp to build\SR_DMM.dll & exit /b 1 )
 echo [OK] build\SR_DMM.dll
 goto done
 
 :dll_next
 move /y build\SR_DMM.dll.tmp build\SR_DMM_next.dll >nul
+if not exist "build\SR_DMM_next.dll" ( echo [FAIL] move failed: build\SR_DMM.dll.tmp to build\SR_DMM_next.dll & exit /b 1 )
 echo [!] SR_DMM.dll 被占用（游戏在跑），已输出 build\SR_DMM_next.dll
 
 :done
