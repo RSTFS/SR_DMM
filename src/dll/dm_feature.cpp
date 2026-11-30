@@ -1,8 +1,8 @@
-﻿// dm_scan.cpp - feature table, writes, self-test, calibration, probes
-#include "dm_scan.h"
+﻿// dm_feature.cpp - feature table, writes, self-test, calibration, probes
+#include "dm_feature.h"
 #include "dm_bridge.h"
 #include "dm_ptr.h"
-#include "dm_move.h"
+#include "dm_motion.h"
 #include "../core/dm_diag.h"
 #include "../core/dm_enc.h"
 #include <stdio.h>
@@ -46,7 +46,7 @@ bool SelfCheckOffsets() {
 // 功能表：与 GUI 同源（dm_shared.h 的 DMM_FEATURES）
 // ---------------------------------------------------------------------------
 enum FieldKind { FK_ABS = 0, FK_PCT = 1 };
-// FeatureDesc / g_fd / FD_N 声明见 dm_scan.h
+// FeatureDesc / g_fd / FD_N 声明见 dm_feature.h
 #define DMM_AS_DESC(id, sec, label, unit, desc, slot, off, kind, lo, hi, def, mode) \
     { id, slot, off, kind, (float)lo, (float)hi, (float)def, mode },
 const FeatureDesc g_fd[] = { DMM_FEATURES(DMM_AS_DESC) };

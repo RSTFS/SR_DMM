@@ -61,15 +61,15 @@
 
 | 文件 | 行数 | 职责 | 依赖 |
 |---|---|---|---|
-| `dm_cheat.cpp` | 573 | 反检测、设置线程、主线程调度、`Worker`、`DllMain` | 下面全部 |
-| `dm_scan.cpp` | 451 | 功能表、`ApplyFeatures`、自检、校准、扫描探针 | ptr / move / bridge |
+| `dm_entry.cpp` | 573 | 反检测、设置线程、主线程调度、`Worker`、`DllMain` | 下面全部 |
+| `dm_feature.cpp` | 451 | 功能表、`ApplyFeatures`、自检、校准、扫描探针 | ptr / move / bridge |
 | `dm_hook.cpp` | 365 | IAT 级 ws2_32 钩子、BRMS 解析观测、导入表探测 | bridge |
-| `dm_export.cpp` | 125 | BRMS 映像、il2cpp 元数据、字段表、对象探针 | ptr / il2cpp / meta / bridge |
+| `dm_probe.cpp` | 125 | BRMS 映像、il2cpp 元数据、字段表、对象探针 | ptr / il2cpp / meta / bridge |
 | `dm_bridge.cpp` | 111 | 共享内存、日志、命令、阶段、导出目录、跨模块开关 | 无（最底） |
-| `dm_move.cpp` | 128 | 位置驱动（连点/瞬移） | ptr |
+| `dm_motion.cpp` | 128 | 位置驱动（连点/瞬移） | ptr |
 | `dm_ptr.cpp` | 811 | 纯指针读写、只读闸门、堆/类扫描 | enc |
 | `dm_il2cpp.cpp` | 324 | il2cpp API 解析与反射 | — |
-| `dm_meta.cpp` | 254 | 字段名 → 偏移 | il2cpp |
+| `dm_fieldmap.cpp` | 254 | 字段名 → 偏移 | il2cpp |
 
 原则：**上层可以 include 下层，下层绝不 include 上层**。`dm_bridge` 是最底层，`g_shm/g_readOnly/g_paused/g_mtEnabled/g_mtAlive/PauseGuard` 都在这里，是跨模块唯一真值。
 
@@ -133,4 +133,4 @@
 | v3.2 | 接通 `dm_meta`，字段名→偏移可用 |
 | v3.3 | 只读闸门下移、SEH 全覆盖、协议版本校验、启动全量推送 |
 | v3.4 | 维护性改造：版本串、日志首行、`verify.bat`、文档重写、脚本归档 |
-| 维护线 | 纳入 git；拆出 `dm_bridge` / `dm_export` / `dm_hook` / `dm_scan`，`dm_cheat` 1386 → 573 行 |
+| 维护线 | 纳入 git；拆出 `dm_bridge` / `dm_probe` / `dm_hook` / `dm_feature`，`dm_entry` 1386 → 583 行 |

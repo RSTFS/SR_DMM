@@ -24,7 +24,7 @@
 
 ### 2.2 加一个功能（位置驱动型）
 
-照 2.1，`执行方式` 填 `1`，然后在 `dm_move.cpp` 里实现；`ApplyFeatures` 会自动走 `move::Tick` 分支，不写任何配置字段。
+照 2.1，`执行方式` 填 `1`，然后在 `dm_motion.cpp` 里实现；`ApplyFeatures` 会自动走 `move::Tick` 分支，不写任何配置字段。
 
 ### 2.3 游戏更新、偏移漂移
 
@@ -119,7 +119,7 @@ zip 内含：`SR_DMM.exe`、`SR_DMM.dll`、`README.md`、`docs\*.md`、`BUILD.tx
 
 | 优先级 | 项 | 说明 |
 |---|---|---|
-| 1 | `dm_cheat.cpp` 574 行（已达标） | 已抽出桥接（`dm_bridge`）、导出探针（`dm_export`）、网络钩子（`dm_hook`）、功能表与自检（`dm_scan`）。剩下只有设置线程、主线程调度、`Worker` 与 `DllMain`，暂不再拆 |
+| 1 | `dm_entry.cpp` 574 行（已达标） | 已抽出桥接（`dm_bridge`）、导出探针（`dm_probe`）、网络钩子（`dm_hook`）、功能表与自检（`dm_feature`）。剩下只有设置线程、主线程调度、`Worker` 与 `DllMain`，暂不再拆 |
 | 2 | `dm_move` 跨线程 | `Init` 在 Worker、`Tick` 在主线程，换局窗口需加锁 |
 | 3 | 自动扫描默认开 | 目前"有功能开着就让路"，长期应改为默认 0、手动触发 |
 | 4 | GUI 侧指纹不阻断 | 现在只记日志，应禁灰功能页 |

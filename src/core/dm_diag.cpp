@@ -184,7 +184,7 @@ void Init(const char* tag) {
     char dir[MAX_PATH] = { 0 };
     WideCharToMultiByte(CP_UTF8, 0, wdir, -1, dir, MAX_PATH, nullptr, nullptr);
     char* sl = strrchr(dir, 92); if (sl) *sl = 0;
-    _snprintf_wrap(g_path, sizeof(g_path), _TRUNCATE, "%s\\dm_%s_%lu.log", dir, tag, GetCurrentProcessId());
+    _snprintf_wrap(g_path, sizeof(g_path), _TRUNCATE, "%s\\SR_DMM-%s-%lu.log", dir, tag, GetCurrentProcessId());
     fopen_s(&g_fp, g_path, "w");
     if (!g_fp) return;
 

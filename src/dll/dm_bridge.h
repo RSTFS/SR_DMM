@@ -4,14 +4,14 @@
 
 // ---------------------------------------------------------------------------
 // 共享内存桥：GUI ↔ DLL 的唯一通道。
-// 原先这些都在 dm_cheat.cpp 里，任何新模块要用日志/状态都得 include 主流程文件；
+// 原先这些都在 dm_entry.cpp 里，任何新模块要用日志/状态都得 include 主流程文件；
 // 现在独立成一层，导出、探针、钩子只依赖本头。
 // ---------------------------------------------------------------------------
 
 extern DmmShared*    g_shm;        // 映射失败时为 nullptr，所有使用者必须判空
 extern volatile long g_readOnly;   // 1 = 布局/版本不匹配，只做只读诊断
 
-// 跨文件的运行期开关（原先散在 dm_cheat.cpp，多模块都要读写，统一收到本层）
+// 跨文件的运行期开关（原先散在 dm_entry.cpp，多模块都要读写，统一收到本层）
 extern volatile long g_paused;     // 1 = 暂停功能写入（自检/校准期间）
 extern volatile long g_mtEnabled;  // 主线程调度开关（设置页可关）
 extern volatile long g_mtAlive;    // 主线程调度是否已就绪

@@ -12,7 +12,7 @@ dmmdzz（4399 逃跑吧少年）的 32 位 IL2CPP 外部工具：ImGui 界面 + 
 
 | 功能 | 机制 | 说明 |
 |---|---|---|
-| 移动速度 100~250% | 位置驱动（放大实际位移增量） | 不写任何配置字段，见 `dm_move.cpp` |
+| 移动速度 100~250% | 位置驱动（放大实际位移增量） | 不写任何配置字段，见 `dm_motion.cpp` |
 | 跳跃初速 3~15 | 写 `MovementProperties + 0x28` | EncFloat |
 | 跳跃间隔 0.1~2s | 写 `MovementProperties + 0x38` | EncFloat |
 | 加速倍率 100~400% | 写 `MovementProperties + 0x18` | EncFloat，字段语义待实机确认 |
@@ -36,13 +36,13 @@ src/dll/dm_discover.cpp     类槽位、static_fields、实例发现（PE 扫描
 src/dll/dm_field.cpp        字段访问器（三件套解析 + 单字段读写）
 src/dll/dm_dump.cpp         只读诊断导出：类字段表、类链、堆扫描、子对象探测
 src/dll/dm_il2cpp.*         il2cpp 导出解析（类/字段/方法遍历）
-src/dll/dm_meta.*           按字段名查偏移（运行时对象探针用）
-src/dll/dm_move.*           位置驱动
+src/dll/dm_fieldmap.*       按字段名查偏移（运行时对象探针用）
+src/dll/dm_motion.*         位置驱动（读 Transform，放大位移增量）
 src/dll/dm_bridge.cpp       共享内存桥：g_shm / 日志 / 命令拉取 / 状态推送 / 阶段机 / 导出目录
-src/dll/dm_scan.cpp         功能表 / 写入 / 自检 / 校准 / 扫描探针
+src/dll/dm_feature.cpp         功能表 / 写入 / 自检 / 校准 / 扫描探针
 src/dll/dm_hook.cpp         网络钩子：IAT 级 ws2_32 拦截 + BRMS 解析观测
-src/dll/dm_export.cpp       导出与探测：BRMS 映像、il2cpp 元数据、字段表、运行时对象
-src/dll/dm_cheat.cpp        注入主流程：阶段机、命令循环、钩子、自检
+src/dll/dm_probe.cpp       导出与探测：BRMS 映像、il2cpp 元数据、字段表、运行时对象
+src/dll/dm_entry.cpp        注入主流程：阶段机、命令循环、钩子、自检
 src/gui/SR_DMM.cpp          界面、进程查找、注入、ini 持久化
 tools/ps/                   PowerShell 7 工具脚本（编码检查 / BOM 归一 / 打包，见 docs/MAINTENANCE.md 3.2）
 docs/                       维护手册、变更日志、路线图、逻辑总览

@@ -21,7 +21,7 @@
 
 ## 日志脱敏 + 功能字段编译期钉死（2026-11-30，版本号仍为 v3.4）
 
-- 日志脱敏：`dm_diag.h` 新增 `inline void* MaskAddr(const void*)`（只留低 3 字节），`dm_diag.cpp` / `dm_cheat.cpp` / `dm_meta.cpp` / `dm_move.cpp` 共 11 处打地址的地方全部改走它——日志外发做支持时不再连带暴露被注入进程的完整 32 位地址
+- 日志脱敏：`dm_diag.h` 新增 `inline void* MaskAddr(const void*)`（只留低 3 字节），`dm_diag.cpp` / `dm_entry.cpp` / `dm_fieldmap.cpp` / `dm_motion.cpp` 共 11 处打地址的地方全部改走它——日志外发做支持时不再连带暴露被注入进程的完整 32 位地址
 - `dm_enc.h` 再加 9 条 `static_assert`，把功能表能写的字段全部与 `dump.cs` 生成常量对账（talent / speedUp / speedDown / rotation / jumpVelocity / jumpVariance / jumpInterval / dyingMove / maxLife），累计 19 条。配合 `/WX`，偏移写错会变成**编译错误**，不必等运行时才暴露
 - 新增 `tools\ps\ensure-bom.ps1`：`gen_offsets.py` 输出无 BOM，`regen.bat` 生成后与 `verify.bat` 第 4 步检查前各调一次，实测重生成后 `dm_offsets_generated.h` 与入库版本逐字节一致、`git status` 干净（此前每次 full 都刷出 280 行假 diff）
 - 本轮踩坑实录：脚本化改 4 个源文件用了 `UTF8Encoding($false)`，BOM 丢失，被 `[ENC] FAIL violations=4` 当场抓住——守门脚本抓自己的错，值了。凡是脚本改源码，事后必跑 `ensure-bom.ps1`
@@ -42,7 +42,7 @@
 - `DmmLayoutHash()` 追加：功能表指纹 + 17 个字段偏移常量（`PC_OFF_*`、`DMM_MOV_*`、`DMM_BAT_*`、`DMM_VIEW_FOG`）
 - 效果：改偏移或改默认值却忘了 bump `DMM_SHM_VER` 时，GUI 与 DLL 也会因指纹不同而拒绝工作（DLL 侧 `stage=9` + `D009`）
 - 实测（临时探针，非改仓库）：把 `DMM_MOV_JUMP_VELOCITY` 由 `0x28` 改成 `0x2C`，`DmmLayoutHash()` 从 `2CC4F6D7` 变为 `BEABBBE7`，协议版本未动
-- 顺带修 `dm_scan.cpp`：一处乱码注释复原（"声明见 dm_scan.h"）、一条过期注释改为实情（不是"每 120ms 一轮"，是无节流每轮写）、`g_fd` 初始化加 `(float)` 显式转换消除 C4305 截断警告
+- 顺带修 `dm_feature.cpp`：一处乱码注释复原（"声明见 dm_feature.h"）、一条过期注释改为实情（不是"每 120ms 一轮"，是无节流每轮写）、`g_fd` 初始化加 `(float)` 显式转换消除 C4305 截断警告
 - 文档：ROADMAP 现状快照按实际更新（25 个文件 / 573 行 / 189,952 B / verify 5 步），P0 只读闸门自检与 P2 指纹两项打勾
 
 ## 工具链 — PowerShell 7 + 编码守门（2026-11-30，版本号仍为 v3.4）
@@ -65,11 +65,11 @@
 
 - 工程纳入 git：`.gitignore`（产物/日志/扫描结果不入库）、`.gitattributes`（`* -text`，禁用换行转换）
 - 抽出共享内存桥 `src/dll/dm_bridge.h/.cpp`：`g_shm` / `g_readOnly` 改 extern，`BridgeInit` / `BridgeLog` / `BridgePoll` / `BridgePublish` / `TakeFlag` / `SetStage` / `OutDir` / `ExeDir` 独立成层
-- 调用点名称一律不变，`dm_cheat.cpp` 1628 → 1507 行，净 -121 行，行为零变更；`verify.bat` PASS
-- 抽出导出与探测簇 `src/dll/dm_export.h/.cpp`（`DumpBrms` / `DumpIl2cppMetadata` / `DoDumpFields` / `ProbeRuntimeObjects`），`dm_cheat.cpp` 再降到 1386 行
-- 抽出网络钩子层 `src/dll/dm_hook.h/.cpp`（IAT 级 ws2_32 拦截 + BRMS 动态解析观测 + 导入表探测），`dm_cheat.cpp` 降到 1029 行
+- 调用点名称一律不变，`dm_entry.cpp` 1628 → 1507 行，净 -121 行，行为零变更；`verify.bat` PASS
+- 抽出导出与探测簇 `src/dll/dm_probe.h/.cpp`（`DumpBrms` / `DumpIl2cppMetadata` / `DoDumpFields` / `ProbeRuntimeObjects`），`dm_entry.cpp` 再降到 1386 行
+- 抽出网络钩子层 `src/dll/dm_hook.h/.cpp`（IAT 级 ws2_32 拦截 + BRMS 动态解析观测 + 导入表探测），`dm_entry.cpp` 降到 1029 行
 - `g_paused` / `g_mtEnabled` / `g_mtAlive` 与 `PauseGuard` 收进 `dm_bridge`，成为跨模块唯一真值
-- 抽出功能表与自检层 `src/dll/dm_scan.h/.cpp`（451 行）：`FeatureDesc` / `g_fd` / `SelfCheckOffsets` / `ApplyFeatures` / `RestoreAllFeatures` / `AutoCalibrate` / `SelfTestFeatures` / `AutoWriteProbe` / `AutoSweepMatch` / `FieldWatch`；`dm_cheat.cpp` 降到 574 行
+- 抽出功能表与自检层 `src/dll/dm_feature.h/.cpp`（451 行）：`FeatureDesc` / `g_fd` / `SelfCheckOffsets` / `ApplyFeatures` / `RestoreAllFeatures` / `AutoCalibrate` / `SelfTestFeatures` / `AutoWriteProbe` / `AutoSweepMatch` / `FieldWatch`；`dm_entry.cpp` 降到 574 行
 
 ## v3.4 — 维护性改造（2026-11-30）
 
@@ -79,7 +79,7 @@
 - 新增 `docs/MAINTENANCE.md`（改动流程 / 回归清单 / 故障字典 / 技术债）
 - 新增 `tools/README.md`：标注 76 个脚本为一次性、勿重跑，列出已知失效项；脚本实体移入 `tools/legacy/`
 - 新增 `verify.bat`：一键回归（编译 → 产物 → 版本串，`full` 追加偏移再生成），版本号从 `dm_build.h` 自动读取
-- `dm_cheat.cpp` 顶部加文件导航（10 个区块），新增代码按区块归位
+- `dm_entry.cpp` 顶部加文件导航（10 个区块），新增代码按区块归位
 - 根目录过期产物（4 个 `buildscan_*.txt`、`b.log`）归档到 `docs/archive/`
 
 ## v3.3 — 高效 / 稳定 / 安全（2026-11-30）

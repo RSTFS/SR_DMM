@@ -1,9 +1,9 @@
-﻿// dm_export.cpp - 导出与探测（从 dm_cheat.cpp 抽出，逻辑未改）
-#include "dm_export.h"
+﻿// dm_probe.cpp - 导出与探测（从 dm_entry.cpp 抽出，逻辑未改）
+#include "dm_probe.h"
 #include "dm_bridge.h"
 #include "dm_ptr.h"
 #include "dm_il2cpp.h"
-#include "dm_meta.h"
+#include "dm_fieldmap.h"
 #include "../core/dm_diag.h"
 #include "../core/dm_enc.h"      // DM_DIAG 开关
 #include <stdio.h>

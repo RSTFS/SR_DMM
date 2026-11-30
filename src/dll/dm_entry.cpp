@@ -1,10 +1,10 @@
-﻿// dm_cheat.cpp - 注入件主流程（指针模式，不调用任何 il2cpp API）
+﻿// dm_entry.cpp - 注入件主流程（指针模式，不调用任何 il2cpp API）
 // ---------------------------------------------------------------------------
 // 文件导航（按出现顺序；新增代码请放到对应区块内，不要插队）
 //   [外部] dm_bridge.cpp   共享内存桥 BridgeInit / BridgeLog / BridgePoll / BridgePublish / SetStage / OutDir
-//   [外部] dm_export.cpp   导出 DumpBrms / DumpIl2cppMetadata / DoDumpFields / ProbeRuntimeObjects
+//   [外部] dm_probe.cpp   导出 DumpBrms / DumpIl2cppMetadata / DoDumpFields / ProbeRuntimeObjects
 //   [外部] dm_hook.cpp     网络钩子 InstallNetHooks / PatchIatOf / InstallBrmsResolveHooks / ProbeBrmsImports
-//   [外部] dm_scan.cpp     功能表 / ApplyFeatures / 自检 / 校准 / 自动扫描探针（真正写内存的那一层）
+//   [外部] dm_feature.cpp     功能表 / ApplyFeatures / 自检 / 校准 / 自动扫描探针（真正写内存的那一层）
 //   1. 反检测           PEB 摘链 / HideCurrentThread / 改名 / 擦 PE 头
 //   2. 设置线程          SettingsThread（GUI 命令 → 导出/自检/开关）
 //   3. 主线程调度        Hook_PeekMessageW / 窗口子类化 + SetTimer / PinSelf
@@ -14,12 +14,12 @@
 // ---------------------------------------------------------------------------
 #include "dm_ptr.h"
 #include "dm_il2cpp.h"
-#include "dm_meta.h"
-#include "dm_move.h"
+#include "dm_fieldmap.h"
+#include "dm_motion.h"
 #include "dm_bridge.h"           // 共享内存桥（g_shm / BridgeLog / OutDir / SetStage …）
-#include "dm_export.h"          // 导出与探测（DumpBrms / DoDumpFields / ProbeRuntimeObjects …）
+#include "dm_probe.h"          // 导出与探测（DumpBrms / DoDumpFields / ProbeRuntimeObjects …）
 #include "dm_hook.h"
-#include "dm_scan.h"
+#include "dm_feature.h"
 #include "../core/dm_diag.h"
 #include "../core/dm_enc.h"
 #include "../core/dm_build.h"    // DMM_VERSION_STR / DMM_BUILD_TIME

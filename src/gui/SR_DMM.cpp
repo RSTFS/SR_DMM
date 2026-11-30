@@ -47,7 +47,7 @@ static const char* RunDir() {
     return d;
 }
 static void InitLog() {
-    _snprintf(g_logPath, sizeof(g_logPath) - 1, "%s\\SR_LOG.log", RunDir());
+    _snprintf(g_logPath, sizeof(g_logPath) - 1, "%s\\SR_DMM.log", RunDir());
     g_logFp = _fsopen(g_logPath, "wb", _SH_DENYNO);
     if (!g_logFp) return;
     fwrite("\xEF\xBB\xBF", 1, 3, g_logFp);      // UTF-8 BOM：让记事本等正确识别编码
@@ -742,7 +742,7 @@ static void DrawUI() {
             ImGui::TextColored(ImVec4(0.345f, 0.651f, 1.0f, 1.0f), "路径与文件");
             ImGui::Separator();
             ImGui::TextDisabled("配置   %s\\SR_DMM.ini", RunDir());
-            ImGui::TextDisabled("日志   %s\\SR_LOG.log", RunDir());
+            ImGui::TextDisabled("日志   %s\\SR_DMM.log", RunDir());
             if (ImGui::Button("扫描视野组件", ImVec2(130, 30))) {
                 if (g_shm && g_shm->pid) { g_shm->cmd.wantScanVision = 1; InterlockedIncrement(&g_shm->cmd.seq); Toast2(L"已请求扫描视野组件"); }
                 else Toast2(L"DLL 未连接");
@@ -762,14 +762,14 @@ static void DrawUI() {
                 else Toast2(L"DLL 未连接");
             }
             if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("逐个功能试写 5% 后读回并还原\n结果在顶栏提示 + SR_LOG.log");
+                ImGui::SetTooltip("逐个功能试写 5% 后读回并还原\n结果在顶栏提示 + SR_DMM.log");
             ImGui::SameLine();
             if (ImGui::Button("自动校准偏移", ImVec2(130, 30))) {
                 if (g_shm && g_shm->pid) { g_shm->cmd.wantCalib = 1; InterlockedIncrement(&g_shm->cmd.seq); Toast2(L"已请求自动校准"); }
                 else Toast2(L"DLL 未连接");
             }
             if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("按值域特征自动识别 Movement / Battle 子对象偏移\n结果写在顶栏与 SR_LOG.log");
+                ImGui::SetTooltip("按值域特征自动识别 Movement / Battle 子对象偏移\n结果写在顶栏与 SR_DMM.log");
             ImGui::SameLine();
             if (ImGui::Button("打开运行目录", ImVec2(130, 30))) {
                 wchar_t dir[MAX_PATH]; MultiByteToWideChar(CP_ACP, 0, RunDir(), -1, dir, MAX_PATH);
@@ -960,7 +960,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         __try { DrawUI(); }
         __except (EXCEPTION_EXECUTE_HANDLER) {
             Log("EXCEPTION in DrawUI 0x%08X", GetExceptionCode());
-            MessageBoxW(g_hwnd, L"界面绘制异常，详见 srlog.log", L"SR_DMM", MB_ICONERROR);
+            MessageBoxW(g_hwnd, L"界面绘制异常，详见 SR_DMM.log", L"SR_DMM", MB_ICONERROR);
             break;
         }
         ImGui::Render();

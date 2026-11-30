@@ -16,7 +16,8 @@
 /dm_diag_*.zip
 /fields_*.txt
 /sig_*.txt
-/srlog.log
+/SR_DMM*.log
+/SR_LOG.log
 
 # ---- 系统垃圾 ----
 Thumbs.db

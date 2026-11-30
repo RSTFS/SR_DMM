@@ -10,5 +10,5 @@ void DumpBrms();               // BRMS.dll 各节落盘 brms_dump_<pid>.bin
 void DumpIl2cppMetadata();     // 扫描 0xFAB11BAF 魔数，落盘 il2cpp_meta_<pid>.dat
 void DoDumpFields();           // PlayerController / LocalPlayer 字段表 + 子对象探测
 
-// 只在 DM_DIAG 下实现（dm_export.cpp）；这里始终声明，避免调用方被 #if 缠绕
+// 只在 DM_DIAG 下实现（dm_probe.cpp）；这里始终声明，避免调用方被 #if 缠绕
 void ProbeRuntimeObjects(DWORD pc);   // m_Body / m_SpeedForAnimator / m_PlayerForceMove

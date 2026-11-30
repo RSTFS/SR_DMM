@@ -12,10 +12,10 @@
                  │  state：stage / keysOk / 玩家数值 / 日志环
  ┌───────────────┴─────────────── 游戏进程 ──────────────┐
  │  dm_bridge.cpp 共享内存桥：g_shm / 日志 / 命令 / 阶段 / 导出目录 │
-│  dm_scan.cpp   功能表 / 写入 / 自检 / 校准 / 扫描探针   │
+│  dm_feature.cpp   功能表 / 写入 / 自检 / 校准 / 扫描探针   │
 │  dm_hook.cpp   网络钩子：IAT 级 ws2_32 + BRMS 解析观测  │
-│  dm_export.cpp 导出探针：BRMS / 元数据 / 字段表 / 对象 │
-│  dm_cheat.cpp  注入件主流程                            │
+│  dm_probe.cpp 导出探针：BRMS / 元数据 / 字段表 / 对象 │
+│  dm_entry.cpp  注入件主流程                            │
  │    ├ Worker 线程：解析 → 阶段机 → 命令轮询 → 自检/扫描  │
  │    └ PeekMessageW IAT 钩子：把写内存搬回游戏主线程      │
  │  dm_ptr_*      纯指针读写（模块基址+RVA，不调 il2cpp API）│
@@ -25,8 +25,8 @@
  │    dm_field     字段访问器（唯一写闸门 EncF 在这条链上） │
  │    dm_dump      只读诊断导出（类字段表/类链/堆扫描）     │
  │  dm_il2cpp.cpp il2cpp 导出（类/字段/方法遍历）           │
- │  dm_meta.cpp   按字段名查偏移（可选能力）                │
- │  dm_move.cpp   位置驱动（读 Transform，放大位移增量）    │
+ │  dm_fieldmap.cpp   按字段名查偏移（可选能力）                │
+ │  dm_motion.cpp   位置驱动（读 Transform，放大位移增量）    │
  │  dm_diag.cpp   日志 / 崩溃捕获 / 栈回溯                  │
  └────────────────────────────────────────────────────────┘
 ```
