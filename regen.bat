@@ -2,7 +2,10 @@
 rem 从 dump.cs 重新生成偏移头，然后重新构建。
 setlocal
 cd /d %~dp0
-set DUMP=..\Dump\dmmdzz_dump
+call "%~dp0tools\env.bat"
+if errorlevel 1 ( echo [ERROR] toolchain not ready & exit /b 1 )
+if not exist "%DMM_DUMP%\il2cpp_out\dump.cs" ( echo [ERROR] dump.cs not found under %DMM_DUMP% & exit /b 1 )
+set "DUMP=%DMM_DUMP%"
 echo === regenerate offsets ===
 python "%DUMP%\tools\gen_offsets.py" "%DUMP%\il2cpp_out\dump.cs" "src\core"
 if errorlevel 1 ( echo [ERROR] gen_offsets failed & exit /b 1 )

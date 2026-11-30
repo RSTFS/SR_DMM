@@ -50,7 +50,7 @@ if /i "%~1"=="full" (
 
 echo [6/6] offline tests
 call test.bat
-if errorlevel 1 ( echo [VERIFY] FAIL: offline tests failed ^& exit /b 1 )
+if errorlevel 1 ( echo [VERIFY] FAIL: offline tests failed & exit /b 1 )
 
 echo.
 echo [VERIFY] PASS

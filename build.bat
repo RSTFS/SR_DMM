@@ -3,14 +3,11 @@ setlocal
 cd /d "%~dp0"
 if not exist build mkdir build
 if not exist build\obj mkdir build\obj
-set IMGUI=D:\RS_TFS\AA\imgui-1.93.1
-call "D:\EF\VisualStudio\VC\Auxiliary\Build\vcvars32.bat" >nul 2>&1
-
-rem vcvars on this box (VS2026 preview) sometimes leaves WindowsSDK_IncludePath empty,
-rem so INCLUDE ends up without the SDK "um" dir and cl cannot find windows.h.
-rem Rebuild it from WindowsSdkDir and prepend if missing. Idempotent.
-if not defined WindowsSDK_IncludePath set "WindowsSDK_IncludePath=%WindowsSdkDir%include\%WindowsSDKVersion%um;%WindowsSdkDir%include\%WindowsSDKVersion%ucrt;%WindowsSdkDir%include\%WindowsSDKVersion%shared;%WindowsSdkDir%include\%WindowsSDKVersion%winrt"
-echo %INCLUDE%|find /i "\um" >nul||set "INCLUDE=%WindowsSDK_IncludePath%;%INCLUDE%"
+rem 工具链路径集中在 tools\env.bat（vcvars32 / INCLUDE 兜底都在里面），换机器只改那一处
+call "%~dp0tools\env.bat"
+if errorlevel 1 ( echo [FAIL] toolchain not ready, see [ENV] above & exit /b 1 )
+if not exist "%DMM_IMGUI%\imgui.cpp" ( echo [FAIL] ImGui not found: %DMM_IMGUI% & exit /b 1 )
+set "IMGUI=%DMM_IMGUI%"
 
 rem _CRT_SECURE_NO_WARNINGS: log/format paths intentionally use the truncated
 rem _snprintf / _vsnprintf; the _s variants __fastfail on bad args, which would
