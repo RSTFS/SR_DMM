@@ -9,8 +9,8 @@
 |---|---|
 | 版本 | `v3.4`（`src/core/dm_build.h`，版本串写进 GUI 顶栏与 DLL 首行日志 `D001`） |
 | 结构 | 32 位 IL2CPP：`SR_DMM.exe`（ImGui GUI）+ `SR_DMM.dll`（注入件），共享内存 `Local\SR_DMM_SHM` 协议 v13 |
-| 源码 | 25 个文件；DLL 侧最大单文件 `dm_cheat.cpp` 573 行 |
-| 产物 | `build\SR_DMM.exe` 776,192 B / `build\SR_DMM.dll` 190,464 B |
+| 源码 | 30 个文件；DLL 侧最大单文件 `dm_cheat.cpp` 583 行，其次 `dm_dump.cpp` 336 行 |
+| 产物 | `build\SR_DMM.exe` 776,704 B / `build\SR_DMM.dll` 188,416 B |
 | 版本控制 | git 已启用（`.gitattributes`：`* -text`，`*.bat eol=crlf`）；每块改动一次提交 |
 | 编码 | 源码 UTF-8 带 BOM + LF，`.bat` 无 BOM + CRLF，规则见 `.editorconfig` |
 | 回归 | `verify.bat` 5 步（编译→产物→版本串→编码→偏移）；`verify.bat full` 追加偏移再生成核对 |
@@ -51,6 +51,7 @@
 - [x] 自检与扫描 → `src/dll/dm_scan.cpp`：`SelfCheckOffsets/ApplyFeatures/RestoreAllFeatures/AutoCalibrate/SelfTestFeatures/AutoWriteProbe/AutoSweepMatch/FieldWatch`（451 行）
 - [ ] 主线程调度 → 随钩子簇合并，`MainThreadWork/Hook_PeekMessageW/InstallMainThreadHook/MtWndProc/PinSelf`
 - [x] 收敛跨文件全局：`g_paused/g_mtEnabled/g_mtAlive` + `PauseGuard` 已收进 `dm_bridge`
+- [x] 指针层拆分 → `dm_ptr_state` / `dm_mem` / `dm_discover` / `dm_field` / `dm_dump` 五个编译单元，对外 `dm_ptr.h` 零改动；偏移统一取 `dm::off`、可读窗口取 `dm::sz`（2026-11-30）
 - [ ] 拆分完成后 `dm_cheat.cpp` 只留：`DllMain` + `Worker` 主循环 + 功能表定义
 
 ## P2 正确性

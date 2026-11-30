@@ -28,7 +28,13 @@ src/core/dm_offsets_generated.h   由 dump.cs 自动生成（勿手改）
 src/core/dm_diag.*          日志、环形缓冲、崩溃处理、栈回溯
 src/core/dm_text.h          宽字符串→UTF-8（GUI 与日志共用）
 src/core/dm_build.h         版本串与构建时间
-src/dll/dm_ptr.*            纯指针读写层（唯一的写闸门 EncF 在这里）
+src/dll/dm_ptr.h            纯指针层的对外 API（读写/字段访问器/诊断导出）
+src/dll/dm_ptr_internal.h   该层内部共享的状态与原语声明（不对外）
+src/dll/dm_ptr_state.cpp    运行期状态 + 偏移覆盖的唯一写入口（SetOffsets）
+src/dll/dm_mem.cpp          内存原语 / SEH 包装 / EncFloat·EncBool 编解码
+src/dll/dm_discover.cpp     类槽位、static_fields、实例发现（PE 扫描 + RVA/名单兜底）
+src/dll/dm_field.cpp        字段访问器（三件套解析 + 单字段读写）
+src/dll/dm_dump.cpp         只读诊断导出：类字段表、类链、堆扫描、子对象探测
 src/dll/dm_il2cpp.*         il2cpp 导出解析（类/字段/方法遍历）
 src/dll/dm_meta.*           按字段名查偏移（运行时对象探针用）
 src/dll/dm_move.*           位置驱动

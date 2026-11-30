@@ -2,6 +2,16 @@
 
 只记"对维护有意义"的节点，不逐条列 bug。
 
+## 结构 — dm_ptr 拆五件套 + 偏移单一来源（2026-11-30，版本号仍为 v3.4）
+
+- `dm_ptr.cpp` 833 行、五件事混在一个编译单元（原语 / 发现 / 访问器 / 编解码 / 诊断导出），且字段偏移同时存在于三处：90 处裸十六进制、6 个可变全局、只用 `static_assert` 引用的 `dm::off` 常量
+- 按职责切分，对外 API（`dm_ptr.h`）零改动：`dm_ptr_state.cpp`（状态 + 偏移覆盖唯一写入口）、`dm_mem.cpp`（原语 / SEH / EncFloat·EncBool）、`dm_discover.cpp`（PE 扫描 / RVA 名单兜底 / static_fields / 实例）、`dm_field.cpp`（访问器）、`dm_dump.cpp`（只读导出）；内部声明集中在 `dm_ptr_internal.h`
+- 偏移收敛：101 处字面量与别名全部换成 `dm::off::*`；`dm_enc.h` 新增类/字段布局、天赋子字段、历史类槽位 RVA、EncBool 约定共 20 余个常量；新增 `dm::sz` 承载"可读窗口"（校验字节数，不是字段偏移），从此 `0x20`/`0x40` 这类数字也有了名字
+- `SetOffsets()` 记覆盖位图（`OffsetOverrideMask()`，同时进 `D210` 日志）：诊断能一眼看出当前用的是 dump 默认值还是校准值
+- 顺带清掉 5 个从未被引用的常量（`SF_S_RANDOM` / `SF_BYTE_KEYS` / `SF_INT_KEYS` / `KEYFACTORY_SLOT_RVA` / `BAT_LIFE`/`BAT_MAXLIFE` 别名）
+- `build.bat`：本机 vcvars32 会留空 `WindowsSDK_IncludePath`，导致 `INCLUDE` 缺 SDK 的 `um` 目录、`cl` 找不到 `windows.h`；改为缺就按 `WindowsSdkDir` 重建并前置（幂等）
+- 验证：`verify.bat full` → `[ENC] PASS src=30 bat=4 doc=9 total=43`、`TOTAL 35 checks, 0 failed`、warnings=0 errors=0；产物 exe 776,704 B / dll **188,416 B**（比 190,464 少 2 KB，原因是旧文件里的 `DecF/EncF` 是文件静态、现在跨编译单元不再内联）
+
 ## 打包 — pack.bat 一条命令出可分发包（2026-11-30，版本号仍为 v3.4）
 
 - 新增 `pack.bat` + `tools\ps\pack.ps1`：`dist\SR_DMM-v3.4.zip`（549,816 B），内含 exe / dll / README / `docs\*.md` / `BUILD.txt`（版本 + commit + 构建时间，脏工作区标 `-dirty`）/ `SHA256SUMS.txt`

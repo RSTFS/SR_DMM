@@ -18,7 +18,12 @@
 │  dm_cheat.cpp  注入件主流程                            │
  │    ├ Worker 线程：解析 → 阶段机 → 命令轮询 → 自检/扫描  │
  │    └ PeekMessageW IAT 钩子：把写内存搬回游戏主线程      │
- │  dm_ptr.cpp    纯指针读写（模块基址+RVA，不调 il2cpp API）│
+ │  dm_ptr_*      纯指针读写（模块基址+RVA，不调 il2cpp API）│
+ │    dm_ptr_state 状态 + 偏移覆盖唯一写入口                │
+ │    dm_mem       原语 / SEH / EncFloat·EncBool 编解码     │
+ │    dm_discover  PE 扫描、RVA/名单兜底、static_fields     │
+ │    dm_field     字段访问器（唯一写闸门 EncF 在这条链上） │
+ │    dm_dump      只读诊断导出（类字段表/类链/堆扫描）     │
  │  dm_il2cpp.cpp il2cpp 导出（类/字段/方法遍历）           │
  │  dm_meta.cpp   按字段名查偏移（可选能力）                │
  │  dm_move.cpp   位置驱动（读 Transform，放大位移增量）    │
@@ -33,8 +38,8 @@
 | 内容 | 唯一定义处 | 谁引用 |
 |---|---|---|
 | 功能表 `DMM_FEATURES(X)` | `src/shared/dm_shared.h` | DLL 展开成 `FeatureDesc` 表，GUI 展开成控件表 |
-| 槽位偏移 `PC_OFF_*`、`SF_OFF` | 同上 | `dm_ptr.cpp`、`dm_enc.h` |
-| 子字段 `DMM_MOV_*` / `DMM_BAT_*` / `DMM_VIEW_FOG` | 同上 | `dm_ptr.cpp`、`dm_enc.h`、功能表 |
+| 槽位偏移 `PC_OFF_*`、`SF_OFF` | 同上 | `dm_ptr_state.cpp`（默认值取自 `dm::off`）、`dm_enc.h` |
+| 子字段 `DMM_MOV_*` / `DMM_BAT_*` / `DMM_VIEW_FOG` | 同上 | `dm_ptr_state.cpp`、`dm_enc.h`、功能表 |
 | 协议版本 `DMM_SHM_VER` | 同上 | 两侧指纹 `DmmLayoutHash()` |
 | 生成偏移 `dmgen::OFF_*` | `dm_offsets_generated.h`（dump.cs 生成） | `dm_enc.h` 的 `static_assert` 对账 |
 
@@ -83,7 +88,7 @@ WriteFeature() ──┴→ ptrmode::SetFieldOn() → EncF() ──[g_ro]──�
 ## 六、失败策略
 
 - 解析层任何一步失败都不退线程，转定时重试并更新 `stage`；
-- 所有内存读先 `VirtualQuery` 判可读，再 `__try` 兜底（`dm_ptr::Rd/RdB` 已全量覆盖）；
+- 所有内存读先 `VirtualQuery` 判可读，再 `__try` 兜底（`dm_mem.cpp` 的 `Rd/RdB` 已全量覆盖）；
 - 共享内存映射失败 → 记 `D005` 后 Worker 直接返回，不做任何后续动作；
 - 未处理异常进 `CrashFilter`：写 CRASH 段（EIP/ESP/EBP + 访问类型 + 最近 64 行日志）并走 EBP 链回溯。
 

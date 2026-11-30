@@ -127,6 +127,8 @@ zip 内含：`SR_DMM.exe`、`SR_DMM.dll`、`README.md`、`docs\*.md`、`BUILD.tx
 | 6 | ~~`tools/` 76 个一次性脚本~~ 已删除（2026-11-30） | 与旧分析稿、过期扫描产物一并清理，只能从 git 历史找回（`git revert` 本次提交即可） |
 | 7 | ~~`DMM_FEATURES` 未进指纹~~ 已完成（2026-11-30） | `DmmFeatureFingerprint()` 并入 `DmmLayoutHash`：功能表逐项字段 + 17 个偏移常量，改偏移/改默认值不 bump 版本也会被判不一致 |
 | 8 | `--auto` 自测会 `TerminateProcess` | 误触会杀掉游戏，建议加二次确认 |
+| 9 | ~~`dm_ptr.cpp` 833 行、五职责、90 处裸偏移~~ 已完成（2026-11-30） | 拆成 `dm_ptr_state` / `dm_mem` / `dm_discover` / `dm_field` / `dm_dump` 五个编译单元；偏移统一取 `dm::off`（101 处替换），可读窗口统一取 `dm::sz`；`SetOffsets` 记覆盖位图 |
+| 10 | 校准覆盖值与 dump 默认值的差异不外显 | 只有 `D210` 日志和 `OffsetOverrideMask()` 位图能看到；若后续要让 GUI 感知，需先想清楚指纹怎么算（现在 `DmmLayoutHash` 只含默认值） |
 
 ## 六、禁止清单
 
@@ -134,4 +136,5 @@ zip 内含：`SR_DMM.exe`、`SR_DMM.dll`、`README.md`、`docs\*.md`、`BUILD.tx
 - 不伪造登录凭据、不改客户端登录流程；
 - 不在默认路径上开写入（新增诊断必须是"手动触发"或"只在无功能开启时跑"）；
 - 不新增第二条写内存路径；
-- 不把偏移硬编码散落到 `.cpp` 里。
+- 不把偏移硬编码散落到 `.cpp` 里：字段偏移只能取 `dm::off::*`，可读窗口只能取 `dm::sz::*`，可覆盖偏移只能经 `SetOffsets()` 改；
+- 不在 `dm_ptr_*` 之外直接碰 `VirtualQuery` / 裸解引用，读写一律走 `dm_mem.cpp`。
