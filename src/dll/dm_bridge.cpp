@@ -11,6 +11,8 @@ static HANDLE g_shmMap = nullptr;      // 本进程内的映射句柄（不导�
 
 DmmShared*    g_shm = nullptr;
 volatile long g_readOnly = 0;
+volatile long g_stopping = 0;
+volatile long g_mtTicks = 0;   // 1 = DLL 正在退出，一切钩子/写入立即空转
 volatile long g_paused = 0;
 volatile long g_mtEnabled = 1;
 volatile long g_mtAlive = 0;
@@ -56,16 +58,25 @@ bool BridgeInit() {
     return true;
 }
 
+void FeatPublish(int id, int state, int count) {
+    if (!g_shm || id < 0 || id >= DMM_MAX_ID) return;
+    g_shm->cmd.featState[id] = state;
+    g_shm->cmd.featCount[id] = count;
+}
+
 DmmCmd BridgePoll() {
     DmmCmd c = { 0 };
     if (!g_shm) return c;
     // 关键：功能开关是"状态"，必须每次读取当前值（电平触发）。
     // 之前只在 seq 变化时返回数据，导致 seq 被消费后后续全部返回空命令，
     // ApplyFeatures 看到 on[]=0 就把刚开启的功能当成关闭并还原 -> 功能永久无效。
-    for (int f = 0; f < F_COUNT; ++f) {
+    for (int f = 0; f < DMM_MAX_ID; ++f) {
         c.on[f]  = g_shm->cmd.on[f];
         c.val[f] = g_shm->cmd.val[f];
     }
+    c.tierRank   = g_shm->cmd.tierRank;
+    c.actionId   = g_shm->cmd.actionId;
+    c.actionParam = g_shm->cmd.actionParam;
     c.restoreAll = g_shm->cmd.restoreAll;
     c.seq = g_shm->cmd.seq;
     return c;
@@ -89,7 +100,7 @@ void BridgePublish(float life, float maxLife, float speed, float fog,
 
 void SetStage(int stage, const char* note) {
     if (g_shm) { g_shm->stage = (uint32_t)stage; BridgeLog("%s", note); }
-    diag::DLOGI("D160", "stage=%d %s", stage, note);
+    diag::DLOGI("D020", "stage=%d %s", stage, note);
 }
 
 const char* OutDir() {

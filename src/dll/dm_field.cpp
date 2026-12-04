@@ -138,3 +138,27 @@ float GetFieldOn(DWORD pc, DWORD objSlot, DWORD fieldOff) {
     return DecF(obj + fieldOff);
 }
 }
+
+namespace ptrmode {
+
+// 写字段：先尝试 EncFloat，失败或读回不符则按明文 float 写
+bool WriteFieldAuto(DWORD addr, float v) {
+    DWORD base = addr & ~7u;      // EncFloat 对齐到 8 字节
+    DWORD off = addr - base;
+    if (off == 0) {
+        if (ptrmode::EncF(addr, v)) {
+            float rb = ptrmode::DecF(addr);
+            float d = (rb > v ? rb - v : v - rb);
+            if (d <= (v > 0 ? v * 0.02f : 0.02f) + 0.001f) return true;
+        }
+    }
+    return ptrmode::WritePlainF(addr, v);
+}
+
+} // namespace ptrmode
+
+namespace ptrmode {
+bool WriteU32(DWORD addr, DWORD v) { return Wr32(addr, v); }
+bool WriteU8(DWORD addr, unsigned char v) { return WrB(addr, v); }
+}
+

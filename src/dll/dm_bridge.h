@@ -9,12 +9,14 @@
 // ---------------------------------------------------------------------------
 
 extern DmmShared*    g_shm;        // 映射失败时为 nullptr，所有使用者必须判空
-extern volatile long g_readOnly;   // 1 = 布局/版本不匹配，只做只读诊断
+extern volatile long g_readOnly;
+extern volatile long g_stopping;   // 1 = 退出中，钩子与写入立即返回   // 1 = 布局/版本不匹配，只做只读诊断
 
 // 跨文件的运行期开关（原先散在 dm_entry.cpp，多模块都要读写，统一收到本层）
 extern volatile long g_paused;     // 1 = 暂停功能写入（自检/校准期间）
 extern volatile long g_mtEnabled;  // 主线程调度开关（设置页可关）
-extern volatile long g_mtAlive;    // 主线程调度是否已就绪
+extern volatile long g_mtAlive;
+extern volatile long g_mtTicks;    // 主线程钩子调用计数（心跳）    // 主线程调度是否已就绪
 
 // 自检/校准期间暂停写入用。手工置位时任何提前 return 都会把暂停永久留下，
 // 导致之后所有功能"静默失效"——所以一律用 RAII。

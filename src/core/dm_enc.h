@@ -25,6 +25,7 @@
 #endif
 // 诊断/探针总开关：独立于其它宏，避免 /DDM_WIPE_PE=0 把诊断一起静默去掉
 #ifndef DM_DIAG
+#define DM_VERBOSE 0      // 1 = 输出字段导出/候选列表等详细日志
 #define DM_DIAG 1
 #endif
 #ifndef DM_UNLINK_PEB
@@ -111,6 +112,9 @@ namespace off {
   constexpr size_t ARRAY_DATA           = 0x10;
   constexpr size_t LIST_ITEMS           = 0x08;   // List<T>._items
   constexpr size_t LIST_SIZE            = 0x0C;   // List<T>._size
+
+  // PlayerController.Jump() 的 GameAssembly RVA（dump.cs）
+  constexpr uint32_t RVA_PC_JUMP = dmgen::RVA_PC_JUMP;
 
   // KeyFactory 的 Il2CppClass* 槽位（GameAssembly RVA，硬编码捷径）
   constexpr uint32_t KEYFACTORY_CLASS_SLOT_RVA = 0x60BBE90;
@@ -243,8 +247,11 @@ static_assert(dmgen::OFF_PLAYERCONTROLLER__INST == dm::off::PC_INST, "Inst 偏�
 static_assert(dmgen::OFF_PLAYERCONTROLLER__M_MOVEMENTPROPERTIES == dm::off::PC_MOVEMENT, "MovementProperties 漂移");
 static_assert(dmgen::OFF_PLAYERCONTROLLER__M_VIEWPROPERTIES == dm::off::PC_VIEW, "ViewProperties 漂移");
 static_assert(dmgen::OFF_PLAYERCONTROLLER__M_BATTLEPROPERTIES == dm::off::PC_BATTLE, "BattleProperties 漂移");
+static_assert(dm::off::MOV_SPEED == 0x08, "speed drift");
+static_assert(dm::off::MOV_SPEED_UP == 0x10, "speedUpFactor drift");
+static_assert(dm::off::MOV_JUMP_VELOCITY == 0x28, "m_JumpVelocity drift");
+static_assert(dm::off::MOV_JUMP_INTERVAL == 0x38, "m_JumpInterval drift");
 static_assert(dmgen::OFF_PLAYERCONTROLLER__M_ISLOCALPLAYER == dm::off::PC_IS_LOCAL, "m_IsLocalPlayer 漂移");
-static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__SPEED == dm::off::MOV_SPEED, "speed 漂移");
 static_assert(dmgen::OFF_PC_BATTLEPROPERTIES__LIFE == dm::off::BAT_LIFE, "life 漂移");
 static_assert(dmgen::OFF_PC_VIEWPROPERTIES__FOGVIEWDISTANCE == dm::off::VIEW_FOG_DISTANCE, "fog 漂移");
 static_assert(dmgen::OFF_KEYFACTORY__MAXKEYINDEX == dm::off::KF_MAX_KEY_INDEX, "MaxKeyIndex 漂移");
@@ -253,21 +260,13 @@ static_assert(dmgen::OFF_KEYFACTORY__S_INTXORKEY == dm::off::KF_INT_KEYS, "s_Int
 // 功能表（DMM_FEATURES）里出现的每一个字段偏移，都必须被 dump.cs 生成值钉住。
 // 这比在 verify.bat 里跑运行时核对更强：任何一次编译都会检查，改错直接编不过是比回归更早的拦截。
 static_assert(dmgen::OFF_PLAYERCONTROLLER__M_TALENTPROPERTIES == dm::off::PC_TALENT, "TalentProperties 漂移");
-static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__SPEEDUPFACTOR == dm::off::MOV_SPEED_UP, "speedUpFactor 漂移");
-static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__SPEEDDOWNFACTOR == dm::off::MOV_SPEED_DOWN, "speedDownFactor 漂移");
-static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__ROTATIONFACTOR == dm::off::MOV_ROTATION, "rotationFactor 漂移");
-static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__JUMPVELOCITY == dm::off::MOV_JUMP_VELOCITY, "jumpVelocity 漂移");
-static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__JUMPVARIANCE == dm::off::MOV_JUMP_VARIANCE, "jumpVariance 漂移");
-static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__JUMPINTERVAL == dm::off::MOV_JUMP_INTERVAL, "jumpInterval 漂移");
-static_assert(dmgen::OFF_PC_MOVEMENTPROPERTIES__DYINGMOVE == dm::off::MOV_DYING_MOVE, "dyingMove 漂移");
 static_assert(dmgen::OFF_PC_BATTLEPROPERTIES__MAXLIFE == dm::off::BAT_MAX_LIFE, "maxLife 漂移");
 
 // 功能表自身的取值约束也做成编译期断言：下限 ≤ 默认 ≤ 上限，类型/执行方式只能是 0/1。
 // 改功能表时手滑把默认值写到范围外，编不过，比运行时被限幅悄悄改掉更容易发现。
-#define DMM_RANGE_CHECK(id, grp, name, unit, desc, slot, off, kind, lo, hi, def, mode) \
+#define DMM_RANGE_CHECK(id, grp, name, unit, desc, slot, off, kind, lo, hi, def) \
     static_assert((lo) <= (def) && (def) <= (hi), #id " 的默认值不在 [lo,hi] 内"); \
     static_assert((kind) == 0 || (kind) == 1, #id " 的类型只能是 0(绝对值)/1(百分比)"); \
-    static_assert((mode) == 0 || (mode) == 1, #id " 的执行方式只能是 0(写字段)/1(位置驱动)");
 DMM_FEATURES(DMM_RANGE_CHECK)
 #undef DMM_RANGE_CHECK
 

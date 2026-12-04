@@ -1,0 +1,5 @@
+授权工具（双击即用，需 Python 3）
+
+lictool.pyw     生成密钥对 / 生成许可证 / 打包分发 zip
+fingerprint.pyw 查看本机设备指纹（填入授权工具的「绑定机器指纹」）
+keygen.py       命令行版许可证生成（批量用）

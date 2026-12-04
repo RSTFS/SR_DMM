@@ -7,10 +7,5 @@ rem Version consistency (dm_build.h / exe / dll / README) is enforced here.
 rem ---------------------------------------------------------------------------
 setlocal
 cd /d "%~dp0"
-where pwsh >nul 2>nul
-if errorlevel 1 (
-  echo [PACK] FAIL: pwsh ^(PowerShell 7^) not found
-  exit /b 1
-)
-pwsh -NoProfile -NoLogo -ExecutionPolicy Bypass -File "tools\ps\pack.ps1" -RepoRoot "%~dp0."
+python "%~dp0tools\pack_release.py" --repo "%~dp0."
 exit /b %errorlevel%

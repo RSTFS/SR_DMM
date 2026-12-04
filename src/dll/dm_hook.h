@@ -9,10 +9,10 @@
 
 int  PatchIatOf(HMODULE mod, const char* dll, const char* fn, void* hook, void** orig);
 
-void InstallNetHooks();          // 扫全部模块，替换 ws2_32/wsock32 的收发函数
-void InstallBrmsResolveHooks();  // 钩 BRMS 自己的 LoadLibraryA/W + GetProcAddress
-void ProbeBrmsImports();         // 只读导出 BRMS 运行时导入表 -> brms_imports.txt
+void RestoreIatHooks();         // shutdown: write original pointers back
 
 // 运行期开关（GUI 设置页写入，钩子里读取）
-extern volatile long g_netLog;      // 1 = 记录收发
+extern volatile long g_netLog;
+// 网络统计（只读）：上行/下行包数与字节数
+void NetStats(unsigned* op, unsigned long long* ob, unsigned* ip, unsigned long long* ib);      // 1 = 记录收发
 extern volatile long g_blockReport; // 1 = 丢弃 BRMS 出站包

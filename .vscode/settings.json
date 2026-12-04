@@ -1,0 +1,17 @@
+{
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "files.associations": { "*.h": "cpp", "*.inl": "cpp" },
+  "search.exclude": {
+    "build/**": true,
+    "third_party/il2cppdumper/out/**": true,
+    "dist/**": true
+  },
+  "files.watcherExclude": {
+    "build/**": true,
+    "third_party/**": true
+  },
+  "C_Cpp.default.cppStandard": "c++20",
+  "C_Cpp.default.intelliSenseMode": "windows-msvc-x86",
+  "terminal.integrated.defaultProfile.windows": "Command Prompt"
+}

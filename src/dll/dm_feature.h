@@ -8,9 +8,18 @@
 // 写入一律经过 ApplyFeatures → WriteFeature（只读闸门在最底层 ptrmode::EncF）。
 // ---------------------------------------------------------------------------
 
-struct FeatureDesc { int id; DWORD objSlot; DWORD fieldOff; int kind; float lo, hi, def; int mode; };
+struct FeatureDesc { int id; DWORD objSlot; DWORD fieldOff; int kind; float lo, hi, def; };
 extern const FeatureDesc g_fd[];      // 功能表（由 dm_shared.h 的 DMM_FEATURES 生成）
 extern const int FD_N;
+
+// 字段类型：0/1 密文（EncFloat），2/3 明文 float
+enum FieldKind { FK_ABS = 0, FK_PCT = 1, FK_PLAIN_ABS = 2, FK_PLAIN_PCT = 3 };
+inline bool IsPlain(int k) { return k >= FK_PLAIN_ABS; }
+inline bool IsPct(int k)   { return k == FK_PCT || k == FK_PLAIN_PCT; }
+
+float FeatureRead(const FeatureDesc& d, DWORD pc);
+bool  FeatureWrite(const FeatureDesc& d, DWORD pc, float target, bool allowed);
+float FeatureValue(const FeatureDesc& d, float base, float want);
 
 extern bool          g_offsetsOk;     // 偏移自检结果；Worker 每次进入对局都会复查
 extern volatile long g_writeTrace;    // 1 = 记录前 20 次写入的 before/after
@@ -23,10 +32,9 @@ extern DWORD g_probedInst;            // 自动探针已探测过的实例（换
 
 bool SelfCheckOffsets();              // 四个 Properties 指针都必须可读
 void RestoreAllFeatures();            // 退出/安全模式：把开着的功能写回基准值
-void ApplyFeatures(const DmmCmd& cmd);// 命令 → 写入（每帧/每 8 次消息调用）
+void ApplyFeatures(const DmmCmd& cmd);
+void ApplyUiToggles(const DmmCmd& cmd);
+void SelfTestWrites();   // 写入自检（D060v）   // 实用功能（读写字段类）// 命令 → 写入（每帧/每 8 次消息调用）
 
 void AutoCalibrate();                 // 按值域特征识别 Movement / Battle 子对象
 void SelfTestFeatures(bool writeTest);// 逐个试写→读回→还原，报告哪些功能真能写
-void AutoWriteProbe();                // 就绪后自动写一次再读回（区分"通道不通"与"写坏"）
-void AutoSweepMatch();                // 自动偏移扫描：写入候选 → 采样 → 分类
-void FieldWatch();                    // 字段变化监视（每 400ms 采样，超过 5% 才记）

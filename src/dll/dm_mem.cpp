@@ -36,13 +36,18 @@ bool Writable(DWORD a, DWORD n) {
 
 // 所有写内存的唯一出口：先判可写，再 SEH 兜住 VirtualQuery 与写入之间的竞态
 bool Wr32(DWORD a, DWORD v) {
+    if (g_ro) return false;
     if (!Writable(a, 4)) return false;
     __try { *(DWORD*)a = v; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 bool WrB(DWORD a, uint8_t v) {
+    if (g_ro) return false;
     if (!Writable(a, 1)) return false;
     __try { *(uint8_t*)a = v; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+
+DWORD ReadU32(DWORD a) { return Rd(a); }
+unsigned char ReadU8(DWORD a) { return RdB(a); }
 
 DWORD Rd(DWORD a) {
     if (!CanRead(a, 4)) return 0;
@@ -71,14 +76,44 @@ bool ClassNameIs(DWORD klass, const char* want) {
 // 读指针：先判可读再解引用，失败返回 0（调用方据此判空）
 DWORD ReadPtr(DWORD a) { return Readable(a, 4) ? Rd(a) : 0; }
 
+
+// ---------------------------------------------------------------------------
+// 明/密自适应：并非所有 float 字段都用 EncFloat 存储。
+// 判据：读 idx@+4，若 idx < maxIdx 且 raw^keys[idx] 解出"像浮点"的数 -> 加密；
+//       否则按明文 float 处理（直接解释 raw）。
+// 读与写必须用同一判据，否则会出现"读得到写不进"。
+// ---------------------------------------------------------------------------
+static bool Plausible(float f) {
+    if (!(f == f)) return false;                 // NaN
+    if (f > 1e9f || f < -1e9f) return false;     // 明显越界
+    return true;
+}
+
+bool FieldLooksEnc(DWORD a) {
+    if (!g_maxIdx || !g_keys) return false;
+    if (!CanRead(a, 8)) return false;
+    uint8_t idx = RdB(a + 4);
+    if (idx >= g_maxIdx) return false;
+    DWORD key = Rd(g_keys + (DWORD)idx * 4);
+    if (!key) return false;
+    DWORD bits = Rd(a) ^ key;
+    float f = 0.0f; memcpy(&f, &bits, 4);
+    return Plausible(f);
+}
+
 float DecF(DWORD a) {
     DWORD raw = Rd(a);
-    uint8_t idx = RdB(a + 4);
-    if (!raw && !idx) return 0.0f;
-    if (idx >= g_maxIdx) return 0.0f;
-    DWORD key = Rd(g_keys + idx * 4);
-    DWORD bits = raw ^ key;
-    float f = 0.0f; memcpy(&f, &bits, 4); return f;
+    if (!raw) return 0.0f;
+    if (FieldLooksEnc(a)) {
+        uint8_t idx = RdB(a + 4);
+        DWORD key = Rd(g_keys + (DWORD)idx * 4);
+        DWORD bits = raw ^ key;
+        float f = 0.0f; memcpy(&f, &bits, 4);
+        if (Plausible(f)) return f;
+    }
+    // 明文兜底
+    float plain = 0.0f; memcpy(&plain, &raw, 4);
+    return Plausible(plain) ? plain : 0.0f;
 }
 bool EncF(DWORD a, float v) {
     if (g_ro) return false;                    // 只读闸门：一处拦住全部浮点写入
@@ -88,12 +123,35 @@ bool EncF(DWORD a, float v) {
     // idx 越界说明偏移解析错了：以前回落到 0 号密钥写，但 idx 字节不动，
     // 结果写进去的是引擎读不出来的值（DecF 会因 idx 越界直接返回 0）。
     // 现在直接拒绝写，宁可这次不生效，也不留下一个解不开的值。
-    uint8_t idx = RdB(a + 4);
-    if (idx >= g_maxIdx) return false;
-    DWORD key = Rd(g_keys + idx * 4);
     DWORD bits = 0; memcpy(&bits, &v, 4);
-    DWORD raw = bits ^ key;
-    return Wr32(a, raw);       // 原子写（32 位对齐）+ 可写判定 + SEH
+    uint8_t idx = RdB(a + 4);
+    if (g_maxIdx && idx >= g_maxIdx) {
+        // 索引越界 = 偏移解析错了：拒绝写，保证原值不变
+        return false;
+    }
+    if (FieldLooksEnc(a)) {
+        DWORD key = Rd(g_keys + (DWORD)idx * 4);
+        return Wr32(a, bits ^ key);      // 加密字段：只改 raw，保留 idx
+    }
+    if (g_maxIdx && g_keys) {
+        // 密钥就绪但判为明文 -> 直接写明文（也可能是"该字段本就明文"）
+        return Wr32(a, bits);
+    }
+    return false;                        // 密钥未就绪且无法判定：拒绝写，避免写坏
+}
+
+// MovementProperties 等字段是明文 float（4 字节步长），不能按 EncFloat 写
+float ReadPlainF(DWORD a) {
+    if (!CanRead(a, 4)) return 0.0f;
+    DWORD raw = Rd(a);
+    float f = 0.0f; memcpy(&f, &raw, 4);
+    if (f != f) return 0.0f;
+    return f;
+}
+bool WritePlainF(DWORD a, float v) {
+    if (g_ro) return false;
+    DWORD bits = 0; memcpy(&bits, &v, 4);
+    return Wr32(a, bits);
 }
 
 float DecField(DWORD a) { return Readable(a, 8) ? DecF(a) : 0.0f; }

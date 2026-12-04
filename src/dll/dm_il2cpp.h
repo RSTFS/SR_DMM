@@ -12,8 +12,15 @@ void* FindClass(const char* ns, const char* name);
 void* FindMethod(void* klass, const char* name, int argc);
 // 调用方法（instance 为 nullptr 表示静态方法）；返回返回值指针，异常返回 nullptr
 void* ObjectNew(void* klass);
+// 按类名取已存在的组件实例（主线程）
+void* FindObjectOfType(const char* className);
+void* FindObjectsOfType(const char* className);   // 全部实例数组
+int   ScanClassesByKeyword(const char* kw, char* out, int cap);
+int   DumpInstanceFields(void* klass, char* out, int cap);
+bool  StaticGet(void* field, void* out);   // 读静态字段
 void* ObjectClass(void* obj);
 void* Invoke(void* method, void* instance, void** params, char* err, int errCap);
+void* InvokeByName(const char* cls, const char* method, int argc, void** params, void* instance);
 
 // 诊断：列出某类的全部方法名（最多 max 个）
 int  ListMethods(void* klass, char* out, int cap, int max);

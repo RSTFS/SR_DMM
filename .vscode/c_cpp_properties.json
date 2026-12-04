@@ -1,0 +1,29 @@
+{
+  "configurations": [
+    {
+      "name": "Win32-MSVC",
+      "includePath": [
+        "${workspaceFolder}/src",
+        "${workspaceFolder}/src/core",
+        "${workspaceFolder}/src/shared",
+        "${workspaceFolder}/src/dll",
+        "${workspaceFolder}/third_party/minhook/include",
+        "D:/RS_TFS/AA/imgui-1.93.1",
+        "D:/RS_TFS/AA/imgui-1.93.1/backends"
+      ],
+      "defines": [
+        "_WIN32",
+        "_WIN32_WINNT=0x0601",
+        "_CRT_SECURE_NO_WARNINGS",
+        "WIN32_LEAN_AND_MEAN",
+        "NOMINMAX"
+      ],
+      "compilerPath": "D:/EF/VisualStudio/VC/Tools/MSVC/*/bin/Hostx64/x86/cl.exe",
+      "cStandard": "c17",
+      "cppStandard": "c++20",
+      "intelliSenseMode": "windows-msvc-x86",
+      "windowsSdkVersion": "10.0.26100.0"
+    }
+  ],
+  "version": 4
+}

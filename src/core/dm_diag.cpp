@@ -210,8 +210,9 @@ void Log(Level lv, const char* code, const char* fmt, ...) {
 
     DWORD ms = GetTickCount() - g_t0;
     char line[256];
-    _snprintf_wrap(line, sizeof(line), _TRUNCATE, "[%6lu.%03lu] %-5s %-5s %s",
-                ms / 1000, ms % 1000, LvName(lv), code, body);
+    const char* lvTag = (lv >= LV_ERR) ? "E" : (lv == LV_WARN ? "W" : " ");
+    _snprintf_wrap(line, sizeof(line), _TRUNCATE, "%02lu:%02lu.%03lu %s %-5s %s",
+                (ms / 60000) % 100, (ms / 1000) % 60, ms % 1000, lvTag, code, body);
 
     Lock();
     LONG i = InterlockedIncrement(&g_ringHead) - 1;

@@ -54,7 +54,13 @@ static void EnsureWs2() {
 
 volatile long g_blockReport = 0;    // 1 = 丢弃 BRMS 出站包
 static volatile long g_outHits = 0, g_inHits = 0;
-volatile long g_netLog = 1;         // 是否记录（默认开）
+volatile long g_netLog = 1;
+static unsigned g_outPkts = 0, g_inPkts = 0;
+static unsigned long long g_outBytes = 0, g_inBytes = 0;
+void NetStats(unsigned* op, unsigned long long* ob, unsigned* ip, unsigned long long* ib) {
+    if (op) *op = g_outPkts; if (ob) *ob = g_outBytes;
+    if (ip) *ip = g_inPkts; if (ib) *ib = g_inBytes;
+}         // 是否记录（默认开）
 
 // 判断调用方是否是 BRMS（只拦它的出站包，别动游戏自己的流量）
 static bool CallerIsBrms() {
@@ -80,6 +86,7 @@ static void HexHead(const char* p, int n, char* out, int cap) {
 static int WINAPI Hook_send(DmmSocket s, const char* buf, int len, int flags) {
     EnsureWs2();
     InterlockedIncrement(&g_outHits);
+    if (len > 0) { ++g_outPkts; g_outBytes += (unsigned long long)len; }
     if (g_netLog && (g_outHits <= 5 || g_outHits % 40 == 0)) {
         char hx[40]; HexHead(buf, len, hx, sizeof(hx));
         BridgeLog("OUT send %d B [%s]", len, hx);
@@ -137,6 +144,7 @@ static int WINAPI Hook_recvfrom(DmmSocket s, char* buf, int len, int fl, void* f
     EnsureWs2();
     int r = g_o_recvfrom ? g_o_recvfrom(s, buf, len, fl, from, fromlen) : -1;
     InterlockedIncrement(&g_inHits);
+    if (r > 0) { ++g_inPkts; g_inBytes += (unsigned long long)r; }
     if (g_netLog && r > 0 && (g_inHits <= 5 || g_inHits % 60 == 0)) {
         char hx[40]; HexHead(buf, r, hx, sizeof(hx));
         BridgeLog("IN  recvfrom %d B [%s]", r, hx);
@@ -166,6 +174,20 @@ static int WINAPI Hook_WSARecv(DmmSocket s, DmmWSABuf* b, ULONG n, ULONG* got,
 }
 
 // 在模块导入表里替换函数
+
+// Track patched IAT slots so they can be restored on shutdown.
+struct IatSlot { void** slot; void* orig; };
+static IatSlot g_iatSlots[64];
+static int g_iatCount = 0;
+
+void RestoreIatHooks() {
+    for (int i = 0; i < g_iatCount; ++i) {
+        if (!g_iatSlots[i].slot) continue;
+        __try { *g_iatSlots[i].slot = g_iatSlots[i].orig; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+    g_iatCount = 0;
+}
+
 int PatchIatOf(HMODULE mod, const char* dll, const char* fn, void* hook, void** orig) {
     DWORD base = (DWORD)(uintptr_t)mod;
     IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
@@ -187,6 +209,8 @@ int PatchIatOf(HMODULE mod, const char* dll, const char* fn, void* hook, void** 
             DWORD old = 0;
             if (!VirtualProtect(&iat->u1.Function, 4, PAGE_READWRITE, &old)) continue;
             if (orig && !*orig) *orig = (void*)(uintptr_t)iat->u1.Function;
+            // remember slot so shutdown can restore it (dangling hook == crash on exit)
+            if (g_iatCount < 64) { g_iatSlots[g_iatCount].slot = (void**)&iat->u1.Function; g_iatSlots[g_iatCount].orig = (void*)(uintptr_t)iat->u1.Function; ++g_iatCount; }
             iat->u1.Function = (DWORD)(uintptr_t)hook;
             VirtualProtect(&iat->u1.Function, 4, old, &old);
             ++patched;
@@ -209,6 +233,7 @@ static void PatchModule(HMODULE m, int* total) {
     }
 }
 
+#if 0  // legacy net hooks (unused)
 void InstallNetHooks() {
     int total = 0, mods = 0;
 
@@ -230,7 +255,7 @@ void InstallNetHooks() {
         CloseHandle(snap);
     }
 
-    diag::DLOGI("D180", "网络钩子安装 %d 处，扫描 %d 个模块", total, mods);
+    diag::DLOGI("D072", "网络钩子安装 %d 处，扫描 %d 个模块", total, mods);
     if (total) BridgeLog("OK 网络钩子 %d 处（%d 模块）", total, mods);
     else       BridgeLog("ERR 全部模块都没有 ws2_32/wsock32 导入（走动态解析）");
 }
@@ -285,7 +310,7 @@ void ProbeBrmsImports() {
         fprintf(f, "\n[异常] 读取导入表失败\n");
     }
     fclose(f);
-    diag::DLOGI("D240", "BRMS 导入: %d 个 DLL, %d 个函数 -> %s", dllCount, fnCount, path);
+    diag::DLOGI("D074", "BRMS 导入: %d 个 DLL, %d 个函数 -> %s", dllCount, fnCount, path);
 
     // 结论汇总到顶栏
     BridgeLog("BRMS 导入 %d 库 %d 函数", dllCount, fnCount);
@@ -360,6 +385,7 @@ void InstallBrmsResolveHooks() {
     n += PatchIatOf(brms, "KERNEL32.dll", "LoadLibraryW",   (void*)Hook_LoadLibraryW, (void**)&g_o_LLW);
     n += PatchIatOf(brms, "kernel32.dll", "GetProcAddress", (void*)Hook_GetProcAddress, (void**)&g_o_GPA);
     n += PatchIatOf(brms, "KERNEL32.dll", "GetProcAddress", (void*)Hook_GetProcAddress, (void**)&g_o_GPA);
-    diag::DLOGI("D250", "BRMS 动态解析钩子 %d 处", n);
+    diag::DLOGI("D075", "BRMS 动态解析钩子 %d 处", n);
     BridgeLog(n ? "OK 已钩住 BRMS 的 LoadLibrary/GetProcAddress" : "ERR BRMS 解析钩子未挂上");
 }
+#endif

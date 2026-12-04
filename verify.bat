@@ -4,8 +4,6 @@ rem verify.bat - regression gate. Three steps, nothing else.
 rem   verify.bat        build + offline tests
 rem   verify.bat full   also regenerate offsets from dump.cs, re-check, rebuild
 rem Exit codes: 0 pass / 1 fail / 2 artifact was locked (close the running app)
-rem Negative tests (tools\negtest.bat) are NOT part of this flow: run them by hand
-rem after touching the scripts or the gates.
 rem ---------------------------------------------------------------------------
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
@@ -24,15 +22,9 @@ if not exist "build\SR_DMM.dll" ( echo [VERIFY] FAIL: SR_DMM.dll missing & exit 
 for %%F in ("build\SR_DMM.exe" "build\SR_DMM.dll") do echo     %%~nxF  %%~zF bytes
 findstr /C:"%VER%" "build\SR_DMM.exe" >nul || ( echo [VERIFY] FAIL: exe has no %VER% & exit /b 1 )
 findstr /C:"%VER%" "build\SR_DMM.dll" >nul || ( echo [VERIFY] FAIL: dll has no %VER% & exit /b 1 )
-where pwsh >nul 2>nul
-if errorlevel 1 (
-  echo     WARN: pwsh not found, encoding check skipped
-) else (
-  rem normalize first: generated headers may come back without BOM, fix then check
-  pwsh -NoProfile -NoLogo -ExecutionPolicy Bypass -File "tools\ps\ensure-bom.ps1" -RepoRoot "%~dp0." >nul
-  pwsh -NoProfile -NoLogo -ExecutionPolicy Bypass -File "tools\ps\encoding-check.ps1" -RepoRoot "%~dp0."
-  if errorlevel 1 ( echo [VERIFY] FAIL: encoding check failed & exit /b 1 )
-)
+rem normalize first: generated headers may come back without BOM, fix then check
+python "%~dp0tools\encoding_check.py" --fix --repo "%~dp0."
+if errorlevel 1 ( echo [VERIFY] FAIL: encoding check failed & exit /b 1 )
 
 echo [2/3] offline tests
 call test.bat

@@ -120,7 +120,6 @@ test.bat         :: 离线单测（不需要游戏）
 verify.bat       :: 回归：构建 → 单测              （日常必跑）
 verify.bat full  :: 再加 偏移再生成 → 核对 → 重编  （游戏更新后跑）
 regen.bat        :: 只做偏移再生成 + 重编
-negtest.bat      :: 负例：证明各道闸真的会红（手动跑，不在默认流程里）
 pack.bat         :: 打包：产物 + 文档 + SHA256 → dist\SR_DMM-vX.Y.zip
 ```
 
@@ -172,9 +171,9 @@ pack.bat         :: 打包：产物 + 文档 + SHA256 → dist\SR_DMM-vX.Y.zip
 | `*.bat`、`*.cmd` | 无 BOM | CRLF |
 | `*.md`、`*.tsv`、`*.ps1` | 无 BOM | LF |
 
-规则落在 `.editorconfig`；`tools\ps\encoding-check.ps1` 按它校验并在 `verify.bat` 里跑。批量改文件要「只换字节、不重写内容」（`ReadAllBytes` → 改 → `WriteAllBytes`），别用 `Set-Content` / `Out-File`：它们会改换行、吞末尾空行。
+规则落在 `.editorconfig`；`tools\encoding_check.py` 按它校验并在 `verify.bat` 里跑。批量改文件要「只换字节、不重写内容」，别用会改换行、吞末尾空行的写法。
 
-`src\core\dm_offsets_generated.h` 由 `gen_offsets.py` 生成且无 BOM，`tools\ps\ensure-bom.ps1` 负责归一（`regen.bat` 与 `verify.bat` 各调一次，幂等），否则每次 `full` 都会刷出满屏假 diff。
+`src\core\dm_offsets_generated.h` 由 `gen_offsets.py` 生成且无 BOM，`tools\encoding_check.py --fix` 负责归一（`regen.bat` 与 `verify.bat` 各调一次，幂等），否则每次 `full` 都会刷出满屏假 diff。
 
 两个容易踩的坑：
 
@@ -186,8 +185,6 @@ pack.bat         :: 打包：产物 + 文档 + SHA256 → dist\SR_DMM-vX.Y.zip
 `test.bat` 把 `tests\test_main.cpp` 与几个纯逻辑编译单元编成控制台程序，**不需要游戏、不注入**（栈缓冲冒充游戏对象，`EncF/DecF` 的 `VirtualQuery` 路径照样走通）。覆盖 UTF-16↔UTF-8 往返、EncFloat 往返、EncBool、地址脱敏、非法地址、偏移默认值与覆盖位图、布局哈希基线。
 
 两条规矩：加了纯逻辑函数就补一条断言；`DmmLayoutHash()` 基线是**故意的锁**，改了偏移 / 功能表 / 协议会变红，先确认是有意改动再更新 `EXPECT_LAYOUT_HASH`。
-
-`negtest.bat` 是负例：每道闸跑一对"控制组必须绿 + 弄坏必须红"，防的是"闸永远绿"这种看不见的失效。它在默认流程之外，改过脚本或闸门时手动跑一次。
 
 ### 5.7 回归清单
 
@@ -250,8 +247,19 @@ pack.bat         :: 打包：产物 + 文档 + SHA256 → dist\SR_DMM-vX.Y.zip
 8. `--auto` 自测会 `TerminateProcess`，误触杀游戏，需二次确认；
 9. 校准覆盖值与 dump 默认值的差异只有 `D210` 日志和 `OffsetOverrideMask()` 能看到（`DmmLayoutHash` 只含默认值）。
 
-## 九、不做的事
+## 九、范围与定位
 
-外挂功能页（透视 / 无限子弹 / 锁血 / 踢人 / 断线 / 封号等）与对应的控制台页：这类改动直接损害同局真人玩家，且涉及破坏计算机信息系统等法律风险，不实现、不提供绕过方案。
+本项目是面向**自有/授权环境**的游戏调试台：包含内存读写、IL2CPP 反射、钩子、授权与完整性校验等工程能力，并在此基础上提供界面化的开关页面。
 
-可接的替代方向：单机 / 离线游戏的修改器、自有或私服环境的调试台、通用 ImGui + Win32 界面与内存读写工程化、反作弊防御研究。
+当前实现范围以 `docs/FEATURES_PROGRESS.md` 为准；未实现项在界面中会标注原因（例如需要服务端同步）。
+
+使用约束：
+
+- 仅在自有账号、自建服务端或已获授权的测试环境中使用；
+- 使用者需自行确认当地法律与游戏用户协议的要求；
+- 项目不提供任何规避检测、注入第三方进程或规避授权的实现方案。
+
+## 开发环境
+
+- VS Code：直接用 `code SR_DMM` 打开，`.vscode/` 已配好 IntelliSense（C++20 / MSVC x86）与任务（build / test / deploy）
+- 上传 GitHub 与忽略规则：见 [docs/DEV_VSCODE.md](docs/DEV_VSCODE.md)

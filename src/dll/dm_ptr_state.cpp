@@ -25,6 +25,10 @@ DWORD OFF_MAXLIFE = (DWORD)dm::off::BAT_MAX_LIFE;
 static DWORD g_offMask = 0;
 
 DWORD Inst()    { return g_inst; }
+DWORD pc_slot() { return g_pcSlot; }
+void  ForceInst(DWORD obj) { g_inst = obj; }
+DWORD ga_class() { extern DWORD g_pcKlass; return g_pcKlass; }
+void  set_class(DWORD klass) { extern DWORD g_pcKlass; g_pcKlass = klass; }
 DWORD Base()    { return g_base; }
 uint8_t MaxIdx(){ return g_maxIdx; }
 DWORD KeysPtr() { return g_keys; }
@@ -33,6 +37,18 @@ DWORD KeysPtr() { return g_keys; }
 bool Ready()    { return g_inst != 0 && g_keys != 0 && g_maxIdx != 0; }
 
 // 偏移覆盖：唯一写入口，顺手记位图，便于诊断里判断"现在用的是 dump 默认值还是校准值"
+// 彻底清空偏移覆盖（回到 dmgen 默认值）
+void ClearOffsets() {
+    PC_MOVE      = (DWORD)dm::off::PC_MOVEMENT;
+    PC_VIEW      = (DWORD)dm::off::PC_VIEW;
+    PC_BATTLE    = (DWORD)dm::off::PC_BATTLE;
+    PC_TALENT    = (DWORD)dm::off::PC_TALENT;
+    OFF_LIFE     = (DWORD)dm::off::BAT_LIFE;
+    OFF_MAXLIFE  = (DWORD)dm::off::BAT_MAX_LIFE;
+    g_offMask = 0;
+    diag::DLOGI("D045e", "偏移覆盖已清空，回到默认值");
+}
+
 void SetOffsets(DWORD mv, DWORD vw, DWORD bt, DWORD tl, DWORD life, DWORD maxlf) {
     if (mv)    { PC_MOVE = mv;        g_offMask |= 0x01; }
     if (vw)    { PC_VIEW = vw;        g_offMask |= 0x02; }
@@ -40,7 +56,7 @@ void SetOffsets(DWORD mv, DWORD vw, DWORD bt, DWORD tl, DWORD life, DWORD maxlf)
     if (tl)    { PC_TALENT = tl;      g_offMask |= 0x08; }
     if (life)  { OFF_LIFE = life;     g_offMask |= 0x10; }
     if (maxlf) { OFF_MAXLIFE = maxlf; g_offMask |= 0x20; }
-    diag::DLOGI("D210", "偏移覆盖 mask=0x%02X mv=0x%X view=0x%X battle=0x%X talent=0x%X life=0x%X max=0x%X",
+    diag::DLOGI("D045", "偏移覆盖 mask=0x%02X mv=0x%X view=0x%X battle=0x%X talent=0x%X life=0x%X max=0x%X",
                 g_offMask, PC_MOVE, PC_VIEW, PC_BATTLE, PC_TALENT, OFF_LIFE, OFF_MAXLIFE);
 }
 

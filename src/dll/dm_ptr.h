@@ -19,6 +19,10 @@ bool  SetFog(float v);
 bool  SetLife(float v);
 
 DWORD Inst();
+DWORD pc_slot();   // 当前 PlayerController 类槽位（0 = 未找到）
+void  ForceInst(DWORD obj);
+DWORD ga_class();
+void  set_class(DWORD klass);   // 外部绑定实例（0 = 清空）
 DWORD Base();
 // 只读闸门：置位后 SetFieldOn / SetSpeed* / EncBoolField 等所有写入一律返回 false
 void  SetReadOnly(bool on);
@@ -52,12 +56,18 @@ bool  SetJumpOn(DWORD pc, float v);
 bool  SetCamOn(DWORD pc, float v);
 bool  IsLocalOf(DWORD pc);
 DWORD ReadPtr(DWORD addr);
+DWORD ReadU32(DWORD addr);   // 原始 4 字节（不做解密）
+unsigned char ReadU8(DWORD addr);
 float DecField(DWORD addr);
+float ReadPlainF(DWORD addr);          // plain float (4-byte stride)
+bool  WritePlainF(DWORD addr, float v);
+bool  WriteFieldAuto(DWORD addr, float v);
+bool  WriteU32(DWORD addr, DWORD v);
+bool  WriteU8(DWORD addr, unsigned char v);   // 自动判明/密写入
 bool  DecBoolField(DWORD addr);
 bool  EncBoolField(DWORD addr, bool v);
-bool  ProbeIl2cppApi(char* out, int cap);
-bool  DumpKeywordObjects(const char* kw, const char* outPath);
 int   ScanByKeyword(const char* kw, DWORD* out, int cap);
+void  ClearOffsets();
 void  SetOffsets(DWORD mv, DWORD vw, DWORD bt, DWORD tl, DWORD life, DWORD maxlf);
 // 哪些偏移被自动校准覆盖过（位 0..5 依次 PC_MOVE/PC_VIEW/PC_BATTLE/PC_TALENT/OFF_LIFE/OFF_MAXLIFE）
 DWORD OffsetOverrideMask();

@@ -23,5 +23,35 @@
 Thumbs.db
 desktop.ini
 
+# ---- Python 缓存 ----
+__pycache__/
+*.pyc
+
+# ---- 本机敏感文件（设备指纹 / 许可证，不入库）----
+hwid_raw.txt
+*.lic
+
 # ---- 发布产物 ----
 /dist/
+
+# ---- 第三方：只保留源码，忽略构建产物与转储输出 ----
+/third_party/il2cppdumper/**/bin/
+/third_party/il2cppdumper/**/obj/
+/third_party/il2cppdumper/out/
+/third_party/minhook/build/
+/third_party/minhook/dll_resources/
+/third_party/minhook134/build/
+/third_party/safetyhook/build/
+/third_party/**/*.zip
+/third_party/**/*.dll
+/third_party/**/*.lib
+/third_party/**/*.pdb
+
+# ---- 发布包与暂存 ----
+/dist/
+/out/
+*.zip
+
+# ---- 工程根目录残留 obj（构建中间产物）----
+/*.obj
+/*.exp

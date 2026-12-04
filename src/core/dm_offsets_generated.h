@@ -62,4 +62,5 @@ constexpr uint32_t RVA_KEYFACTORY_INIT = 0x2F0B5D0;
 constexpr uint32_t RVA_PC_GET_NUM = 0x1DBBDE0;
 constexpr uint32_t RVA_ASYS_UPDATE = 0x1F0FD30;
 constexpr uint32_t RVA_ASYS_HANDLE = 0x1F0F930;
+constexpr uint32_t RVA_PC_JUMP = 0x1DA37D0;   // PlayerController.Jump()
 } // namespace dmgen
