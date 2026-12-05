@@ -2123,7 +2123,13 @@ void ApplyUiToggles(const DmmCmd& cmd) {
     if (g_stopping || g_readOnly) return;
     DWORD self = ptrmode::Inst();
     if (!self || !g_offsetsOk) return;
-    if (self != g_uiInst) { g_uiInst = self; ZeroMemory(g_uiBase, sizeof(g_uiBase)); }
+    if (self != g_uiInst) {
+        g_uiInst = self;
+        ZeroMemory(g_uiBase, sizeof(g_uiBase));
+        // 换局 / 实例重建：推进代次，旧代次的字段记录不再写回
+        journal::SetGeneration(journal::Generation() + 1);
+        diag::DLOGI("D077", "实例变更，账本代次 -> %d", journal::Generation());
+    }
 
     // 死亡复活：生命见底就回满（本地表现；服务端可能仍判死亡）
     // 交互类：单写一个字段会被游戏重算（表现为"先快后慢"），整组一起写

@@ -20,6 +20,13 @@ static bool ReadAt(DWORD addr, DWORD* out) {
 
 unsigned Record(int ownerFeature, Kind kind, DWORD target, DWORD original, DWORD expected, const char* note) {
     if (!target) return 0;
+    // 建议嬉约：同一目标尚未还原时，不重复登记，只更新预期值
+    for (int i = 0; i < g_n; ++i) {
+        if (g_e[i].state == S_APPLIED && g_e[i].target == target && g_e[i].kind == kind) {
+            if (expected != kAnyValue) g_e[i].expected = expected;
+            return g_e[i].id;
+        }
+    }
     if (g_n >= kCap) {
         static bool once = false;
         if (!once) { once = true; diag::DLOGE("D077", "\u8d26\u672c\u5df2\u6ee1 (%d)\uff0c\u540e\u7eed\u4fee\u6539\u65e0\u6cd5\u767b\u8bb0", kCap); }
