@@ -1671,23 +1671,6 @@ static int UsingScaleFromAntiCheat() {
     return s;
 }
 
-static void EnsureUsingHook(bool on) {
-    if (on == (g_usingHookOn != 0)) return;
-    if (on) {
-        void* tramp = nullptr;
-        // 前 6 字节：push ebp; mov ebp,esp; sub esp,0x14
-        if (hookeng::Install(0x016B3FF0u, (void*)&HookAddUsingTime, &tramp)) {
-            g_trampAddUsingTime = tramp;
-            g_usingHookOn = 1;
-            diag::DLOGI("D047a", "\u4ea4\u4e92 hook \u5df2\u5b89\u88c5 tramp=%08X", (unsigned)tramp);
-        } else {
-            diag::DLOGE("D047a", "\u4ea4\u4e92 hook \u5b89\u88c5\u5931\u8d25");
-        }
-    } else {
-        // 不卸载（避免半还原），仅停止缩放
-        g_usingScale = 100;
-    }
-}
 static void ApplyUseMinTime(bool minOn, bool fastOn) {
     static DWORD last = 0;
     DWORD now = GetTickCount();
@@ -2099,8 +2082,10 @@ static const FeatKey kFeatKey[] = {
     { F_JUMP_INTERVAL,"PlayerController.MovementProperties.jumpInterval" },
     { F_SPEED_UP,     "PlayerController.MovementProperties.speedUpFactor" },
     { F_DYING_MOVE,   "PlayerController.MovementProperties.dyingMove" },
-    { F_REBORN_SPEED, "PlayerController.BattleProperties.rebornSpeed" },
-    { F_STORE_CD,     "PlayerController.BattleProperties.ingameStoreColdDownSpeedUp" },
+    // 这两项是按数值特征试出来的裸偏移（dump 无同名字段），
+    // 不能用"字段名是否存在"来判定，否则永远被误禁。
+    { F_REBORN_SPEED, nullptr },
+    { F_STORE_CD,     nullptr },
 };
 
 static void GateByManifest() {
@@ -2110,6 +2095,7 @@ static void GateByManifest() {
     if (manifest::Current() != manifest::M_OK) return;   // 只读路径由别处处理
     int missing = 0;
     for (int i = 0; i < (int)(sizeof(kFeatKey) / sizeof(kFeatKey[0])); ++i) {
+        if (!kFeatKey[i].key) continue;   // 裸偏移功能：不参与字段名门控
         bool ok = false;
         manifest::FieldOffset(kFeatKey[i].key, &ok);
         if (!ok) {
@@ -2161,7 +2147,6 @@ void ApplyUiToggles(const DmmCmd& cmd) {
     { bool minOn = cmd.on[102] != 0;
       bool fastOn = cmd.on[103] != 0;
       // ×1.25 走 AddUsingTime hook（RVA 现在能正确解析）；最短时间走配置写入
-      __try { EnsureUsingHook(fastOn); } __except (EXCEPTION_EXECUTE_HANDLER) {}
       g_usingScale = fastOn ? 125 : 100;
       __try { ApplyUseMinTime(minOn, fastOn); }
       __except (EXCEPTION_EXECUTE_HANDLER) { static bool w = false; if (!w) { w = true; diag::DLOGE("D046a", "\u4ea4\u4e92\u5904\u7406\u629b\u5f02\u5e38 0x%08X", GetExceptionCode()); } } }

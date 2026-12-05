@@ -68,6 +68,19 @@ static ManifestInfo ReadManifestInfo() {
     return mi;
 }
 
+
+// 恢复通道：删掉崩溃计数与标记，让下一次注入回到可写状态
+static void ClearCrashLatch() {
+    char p[MAX_PATH] = { 0 };
+    _snprintf_s(p, sizeof(p), _TRUNCATE, "%s\\_dmm_crash.cnt", RunDir());
+    DeleteFileA(p);
+    _snprintf_s(p, sizeof(p), _TRUNCATE, "%s\\_dmm_crash.flag", RunDir());
+    DeleteFileA(p);
+    _snprintf_s(p, sizeof(p), _TRUNCATE, "%s\\_dmm_crash.hard", RunDir());
+    DeleteFileA(p);
+    OutputDebugStringA("crash latch cleared\n");
+}
+
 static int swRealN = 0;
 static DWORD g_targetPid = 0;   // 当前注入目标；共享内存名按它隔离
 #pragma comment(lib, "ole32.lib")
@@ -1129,6 +1142,9 @@ static void DrawUI() {
             if (ImGui::Button("打开运行目录", ImVec2(130, 28)))
                 ShellExecuteA(nullptr, "open", RunDir(), nullptr, nullptr, SW_SHOWNORMAL);
             ImGui::SameLine(0, 10);
+            if (ImGui::Button("清除崩溃计数", ImVec2(150, 30))) { ClearCrashLatch(); Toast2(L"已清除，下次注入重新判定"); }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("DLL \u8fde\u7eed 3 \u6b21\u786c\u5d29\u6e83\u4f1a\u81ea\u52a8\u53ea\u8bfb\uff1b\u6b64\u6309\u94ae\u6e05\u96f6\u8ba1\u6570");
+            ImGui::SameLine(0, 12);
             if (ImGui::Button("一键还原全部写入", ImVec2(170, 30))) g_restoreUntil = GetTickCount() + 800;
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("把被我们改过的字段恢复为原值");
             ImGui::SameLine(0, 12);

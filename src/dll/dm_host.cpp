@@ -848,27 +848,31 @@ static void CrashDir(char* out, int cap) {
 static int CrashBreaker() {
     char dir[MAX_PATH] = { 0 };
     CrashDir(dir, MAX_PATH);
-    char flag[MAX_PATH] = { 0 };
-    _snprintf_s(flag, sizeof(flag), _TRUNCATE, "%s\\_dmm_crash.flag", dir);
+    char hard[MAX_PATH] = { 0 }, cnt[MAX_PATH] = { 0 };
+    _snprintf_s(hard, sizeof(hard), _TRUNCATE, "%s\\_dmm_crash.hard", dir);
+    _snprintf_s(cnt,  sizeof(cnt),  _TRUNCATE, "%s\\_dmm_crash.cnt",  dir);
+
     int crashes = 0;
-    // 读历史计数（与 flag 同目录的小文件）
-    CrashDir(dir, MAX_PATH);
-    char cnt[MAX_PATH] = { 0 };
-    _snprintf_s(cnt, sizeof(cnt), _TRUNCATE, "%s\\_dmm_crash.cnt", dir);
     FILE* f = nullptr;
     if (fopen_s(&f, cnt, "r") == 0 && f) { if (fscanf_s(f, "%d", &crashes) != 1) crashes = 0; fclose(f); }
-    FILE* chk = nullptr;
-    if (fopen_s(&chk, flag, "r") == 0 && chk) {
-        fclose(chk);
+
+    // 上次是不是真崩溃：只看 hard 标记
+    FILE* hf = nullptr;
+    bool hardCrash = (fopen_s(&hf, hard, "r") == 0 && hf);
+    if (hf) fclose(hf);
+    if (hardCrash) {
+        DeleteFileA(hard);
         ++crashes;
-        diag::DLOGE("D094", "\u4e0a\u6b21\u672a\u6b63\u5e38\u9000\u51fa\uff08\u7591\u4f3c\u5d29\u6e83\uff09\uff0c\u7d2f\u8ba1 %d \u6b21", crashes);
+        diag::DLOGE("D094", "上次为硬崩溃，累计 %d 次", crashes);
+    } else if (crashes != 0) {
+        diag::DLOGI("D094", "上次退出无硬崩溃，计数归零（原 %d）", crashes);
+        crashes = 0;
     }
+
     if (fopen_s(&f, cnt, "w") == 0 && f) { fprintf(f, "%d", crashes); fclose(f); }
-    // 写本次标记
-    if (fopen_s(&f, flag, "w") == 0 && f) { fprintf(f, "%lu", GetTickCount()); fclose(f); }
-    _snprintf_s(g_crashFlag, sizeof(g_crashFlag), _TRUNCATE, "%s", flag);
     return crashes;
 }
+
 
 static void CrashClear() {
     if (g_crashFlag[0]) DeleteFileA(g_crashFlag);
@@ -1084,6 +1088,18 @@ static LONG WINAPI DmCrashFilter(EXCEPTION_POINTERS* ep) {
         GetModuleFileNameA(h, mod, MAX_PATH);
     }
     DWORD rva = h ? (addr - (DWORD)h) : 0;
+    {
+        // 只有真正的未处理异常才写硬崩溃标记，
+        // 强杀进程 / 正常退出都不会写，避免误锁只读。
+        char dir[MAX_PATH] = { 0 };
+        GetModuleFileNameA(g_selfModule, dir, MAX_PATH);
+        char* sl = strrchr(dir, '\\');
+        if (sl) *sl = 0;
+        char hp[MAX_PATH] = { 0 };
+        _snprintf_s(hp, sizeof(hp), _TRUNCATE, "%s\\_dmm_crash.hard", dir);
+        FILE* hf = nullptr;
+        if (fopen_s(&hf, hp, "w") == 0 && hf) { fprintf(hf, "%lu", GetTickCount()); fclose(hf); }
+    }
     diag::DLOGE("D092", "\u672a\u5904\u7406\u5f02\u5e38 code=0x%08X addr=%08X \u6a21\u5757=%s+0x%X",
                 code, addr, mod, rva);
     return EXCEPTION_EXECUTE_HANDLER;
