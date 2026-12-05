@@ -14,6 +14,7 @@ static void MarkUnimplemented();
 #include "hook_engine.h"
 #include "dm_hooktab.h"
 #include "dm_journal.h"
+#include "dm_manifest.h"
 #include "dm_registry.h"
 #include "dm_names.h"
 #include "../core/dm_diag.h"
@@ -2084,8 +2085,42 @@ static void AuditRegistryCoverage() {
     diag::DLOGI("D080", "注册表核对：%d 项，未实现 %d", dmm::kToggleN, missing);
 }
 
+
+// M4: Manifest 里没有的字段，功能标记为不可用（避免用错偏移写入）
+static bool g_metaMissing[F_COUNT] = { false };
+
+struct FeatKey { int id; const char* key; };
+static const FeatKey kFeatKey[] = {
+    { F_MOVE_FAST,    "PlayerController.MovementProperties.speed" },
+    { F_SUPER_JUMP,   "PlayerController.MovementProperties.jumpVelocity" },
+    { F_JUMP_INTERVAL,"PlayerController.MovementProperties.jumpInterval" },
+    { F_SPEED_UP,     "PlayerController.MovementProperties.speedUpFactor" },
+    { F_DYING_MOVE,   "PlayerController.MovementProperties.dyingMove" },
+    { F_REBORN_SPEED, "PlayerController.BattleProperties.rebornSpeed" },
+    { F_STORE_CD,     "PlayerController.BattleProperties.ingameStoreColdDownSpeedUp" },
+};
+
+static void GateByManifest() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    if (manifest::Current() != manifest::M_OK) return;   // 只读路径由别处处理
+    int missing = 0;
+    for (int i = 0; i < (int)(sizeof(kFeatKey) / sizeof(kFeatKey[0])); ++i) {
+        bool ok = false;
+        manifest::FieldOffset(kFeatKey[i].key, &ok);
+        if (!ok) {
+            g_metaMissing[kFeatKey[i].id] = true;
+            ++missing;
+            diag::DLOGE("D082", "%s(%d) Manifest 缺字段 %s，已禁用", FName(kFeatKey[i].id), kFeatKey[i].id, kFeatKey[i].key);
+        }
+    }
+    diag::DLOGI("D082", "Manifest 字段核对：缺 %d / %d", missing, (int)(sizeof(kFeatKey) / sizeof(kFeatKey[0])));
+}
+
 void ApplyUiToggles(const DmmCmd& cmd) {
     AuditRegistryCoverage();
+    GateByManifest();
     // 开关快照：证明 GUI -> DLL 的命令确实到达（排查"勾了没反应"第一现场）
     {
         static long lastSnap = -1;

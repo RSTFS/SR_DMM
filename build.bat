@@ -22,6 +22,10 @@ if exist "%~dp0..\Dump\dmmdzz_dump\il2cpp_out\dump.cs" (
 
 ) else ( echo [OFFSETS] SKIP \u65e0 dump.cs )
 
+if exist "%~dp0..\Dump\dmmdzz_dump\il2cpp_out\dump.cs" (
+  python "%~dp0tools\gen_manifest.py" --out build\SR_DMM.manifest --game-version dev >nul 2>&1
+  if exist build\SR_DMM.manifest ( echo [MANIFEST] ok ) else ( echo [MANIFEST] WARN 愤不到生成 )
+) else ( echo [MANIFEST] SKIP 无 dump.cs )
 python "%~dp0tools\check_wiring.py"
 
 if errorlevel 1 ( echo [FAIL] GUI/DLL wiring check failed & exit /b 1 )
@@ -84,7 +88,7 @@ rem kill the injected game process. Reason documented in src/core/dm_diag.cpp.
 
 
 
-cl /nologo /utf-8 /LD /MT /O2 /EHsc /W3 /WX /Zc:__cplusplus /std:c++latest /Fo:build\obj\ /D_WIN32_WINNT=0x0601 /D_CRT_SECURE_NO_WARNINGS /I src /I src\core /I src\shared /I third_party\minhook\include /I third_party\safetyhook\include /I "D:\CC\zydis-4.1.1\zydis-4.1.1\include" /I "D:\CC\zydis-4.1.1\zydis-4.1.1\dependencies\zycore\include" src\dll\dm_host.cpp src\dll\dm_bridge.cpp  src\dll\dm_hook.cpp src\dll\dm_feature.cpp src\dll\dm_feature_io.cpp src\dll\dm_patch.cpp src\dll\hook_engine.cpp src\dll\dm_hooktab.cpp src\dll\dm_journal.cpp src\dll\dm_ldis.cpp src\dll\dm_ptr_state.cpp src\dll\dm_mem.cpp src\dll\dm_discover.cpp src\dll\dm_field.cpp src\dll\dm_probe.cpp src\dll\dm_dump.cpp  src\dll\dm_il2cpp.cpp   src\core\dm_diag.cpp src\core\dm_crc.cpp src\core\dm_guard.cpp src\core\dm_license.cpp src\core\dm_hwid.cpp src\core\dm_ed25519.cpp /link /MACHINE:X86 /NODEFAULTLIB:OLDNAMES  build\obj\add_scalar.obj build\obj\fe.obj build\obj\ge.obj build\obj\key_exchange.obj build\obj\keypair.obj build\obj\sc.obj build\obj\seed.obj build\obj\sha512.obj build\obj\sign.obj build\obj\verify.obj %SHOBJ% /OUT:build\SR_DMM.dll.tmp /PDB:build\SR_DMM.pdb build\obj\buffer.obj build\obj\hook.obj build\obj\trampoline.obj build\obj\hde32.obj build\obj\hde64.obj user32.lib
+cl /nologo /utf-8 /LD /MT /O2 /EHsc /W3 /WX /Zc:__cplusplus /std:c++latest /Fo:build\obj\ /D_WIN32_WINNT=0x0601 /D_CRT_SECURE_NO_WARNINGS /I src /I src\core /I src\shared /I third_party\minhook\include /I third_party\safetyhook\include /I "D:\CC\zydis-4.1.1\zydis-4.1.1\include" /I "D:\CC\zydis-4.1.1\zydis-4.1.1\dependencies\zycore\include" src\dll\dm_host.cpp src\dll\dm_bridge.cpp  src\dll\dm_hook.cpp src\dll\dm_feature.cpp src\dll\dm_feature_io.cpp src\dll\dm_patch.cpp src\dll\hook_engine.cpp src\dll\dm_hooktab.cpp src\dll\dm_journal.cpp src\dll\dm_manifest.cpp src\dll\dm_ldis.cpp src\dll\dm_ptr_state.cpp src\dll\dm_mem.cpp src\dll\dm_discover.cpp src\dll\dm_field.cpp src\dll\dm_probe.cpp src\dll\dm_dump.cpp  src\dll\dm_il2cpp.cpp   src\core\dm_diag.cpp src\core\dm_crc.cpp src\core\dm_guard.cpp src\core\dm_license.cpp src\core\dm_hwid.cpp src\core\dm_ed25519.cpp /link /MACHINE:X86 /NODEFAULTLIB:OLDNAMES  build\obj\add_scalar.obj build\obj\fe.obj build\obj\ge.obj build\obj\key_exchange.obj build\obj\keypair.obj build\obj\sc.obj build\obj\seed.obj build\obj\sha512.obj build\obj\sign.obj build\obj\verify.obj %SHOBJ% /OUT:build\SR_DMM.dll.tmp /PDB:build\SR_DMM.pdb build\obj\buffer.obj build\obj\hook.obj build\obj\trampoline.obj build\obj\hde32.obj build\obj\hde64.obj user32.lib
 
 if errorlevel 1 goto fail
 

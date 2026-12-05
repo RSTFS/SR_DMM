@@ -9,6 +9,7 @@
 SR_DMM.exe   GUI（Win32 + D3D9 + Dear ImGui）
 SR_DMM.dll   注入体（写字段 / 调方法 / 指针 hook / 诊断）
 license.lic  许可证（Ed25519 签名，可选指纹绑定）
+SR_DMM.manifest  版本化元数据（缺失或版本不匹配时 DLL 只读）
 ```
 
 GUI 与 DLL 通过**共享内存**通信：

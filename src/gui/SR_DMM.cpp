@@ -26,6 +26,48 @@
 #include <shobjidl.h>
 
 static void AttachShm();
+static const char* RunDir();
+
+// \u5ba1\u67e5 M4\uff1a\u4ece\u6587\u4ef6\u76f4\u63a5\u8bfb Manifest \u72b6\u6001\uff08\u4e0d\u6539\u5171\u4eab\u5185\u5b58\u534f\u8bae\uff09
+struct ManifestInfo { bool exists; char ver[64]; char gen[64]; int fields; int methods; };
+static ManifestInfo ReadManifestInfo() {
+    ManifestInfo mi = { false, {0}, {0}, 0, 0 };
+    char path[MAX_PATH] = { 0 };
+    _snprintf_s(path, sizeof(path), _TRUNCATE, "%s\\SR_DMM.manifest", RunDir());
+    FILE* f = nullptr;
+    if (fopen_s(&f, path, "r") != 0 || !f) return mi;
+    mi.exists = true;
+    char line[512];
+    enum { S_NONE, S_META, S_FIELDS, S_METHODS } sec = S_NONE;
+    while (fgets(line, sizeof(line), f)) {
+        char* p = line;
+        while (*p == ' ' || *p == '\t') ++p;
+        if (*p == '[') {
+            if (!strncmp(p, "[meta]", 6))         sec = S_META;
+            else if (!strncmp(p, "[fields]", 8))  sec = S_FIELDS;
+            else if (!strncmp(p, "[methods]", 9)) sec = S_METHODS;
+            else                                  sec = S_NONE;
+            continue;
+        }
+        if (*p == '#' || *p == '\n' || *p == '\r' || *p == 0) continue;
+        if (sec == S_META) {
+            if (!strncmp(p, "gameVersion=", 12)) {
+                char* v = p + 12; char* e = v; while (*e && *e != '\r' && *e != '\n') ++e; *e = 0;
+                _snprintf_s(mi.ver, sizeof(mi.ver), _TRUNCATE, "%s", v);
+            } else if (!strncmp(p, "generatedAt=", 12)) {
+                char* v = p + 12; char* e = v; while (*e && *e != '\r' && *e != '\n') ++e; *e = 0;
+                _snprintf_s(mi.gen, sizeof(mi.gen), _TRUNCATE, "%s", v);
+            }
+        } else if (sec == S_FIELDS) {
+            if (strchr(p, '=')) ++mi.fields;
+        } else if (sec == S_METHODS) {
+            if (strchr(p, '=')) ++mi.methods;
+        }
+    }
+    fclose(f);
+    return mi;
+}
+
 static int swRealN = 0;
 static DWORD g_targetPid = 0;   // 当前注入目标；共享内存名按它隔离
 #pragma comment(lib, "ole32.lib")

@@ -11,6 +11,7 @@
 #include "dm_bridge.h"
 #include "dm_feature.h"
 #include "dm_journal.h"
+#include "dm_manifest.h"
 #include "dm_il2cpp.h"
 #include "dm_ptr.h"
 #include "dm_patch.h"
@@ -28,6 +29,7 @@ extern void EarlyPatchAttempt();
 #include "../shared/dm_shared.h"
 
 // 提前声明（供退出序列与上层调用）
+static HMODULE g_selfModule = nullptr;
 static bool RunExitSequence();
 int SnapRestoreAll();
 
@@ -878,6 +880,40 @@ static void CrashClear() {
     if (fopen_s(&f, cnt, "w") == 0 && f) { fprintf(f, "0"); fclose(f); }
 }
 
+// \u5ba1\u67e5 M4\uff1a\u52a0\u8f7d Manifest \u5e76\u4e0e\u5b9e\u9645 GameAssembly \u6807\u8bc6\u6bd4\u5bf9\u3002
+// \u4e0d\u5339\u914d / \u7f3a\u5931 \u2192 \u53ea\u8bfb\uff0c\u4e0d\u5199\u4e0d hook\uff0c\u907f\u514d\u7528\u65e7\u504f\u79fb\u5199\u65b0\u7248\u672c\u3002
+static void LoadManifestOrReadOnly() {
+    char path[MAX_PATH] = { 0 };
+    char dir[MAX_PATH] = { 0 };
+    GetModuleFileNameA(g_selfModule, dir, MAX_PATH);
+    char* slash = strrchr(dir, '\\');
+    if (slash) *slash = 0;
+    _snprintf_s(path, sizeof(path), _TRUNCATE, "%s\\SR_DMM.manifest", dir);
+
+    manifest::State st = manifest::Load(path);
+    if (st == manifest::M_NONE || st == manifest::M_PARSE_ERROR) {
+        InterlockedExchange(&g_readOnly, 1);
+        ptrmode::SetReadOnly(true);
+        BridgeLog("WARN \u7f3a Manifest\uff0c\u5df2\u964d\u4e3a\u53ea\u8bfb");
+        return;
+    }
+    manifest::Identity id = { 0, 0, 0 };
+    HMODULE ga = GetModuleHandleA("GameAssembly.dll");
+    if (ga) {
+        IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)ga;
+        IMAGE_NT_HEADERS32* nt = (IMAGE_NT_HEADERS32*)((BYTE*)ga + dos->e_lfanew);
+        id.sizeOfImage = nt->OptionalHeader.SizeOfImage;
+        id.timeDateStamp = nt->FileHeader.TimeDateStamp;
+        id.checksum = nt->OptionalHeader.CheckSum;
+    }
+    st = manifest::Check(id);
+    if (st == manifest::M_MISMATCH) {
+        InterlockedExchange(&g_readOnly, 1);
+        ptrmode::SetReadOnly(true);
+        BridgeLog("WARN \u6e38\u620f\u7248\u672c\u4e0e Manifest \u4e0d\u5339\u914d\uff0c\u5df2\u964d\u4e3a\u53ea\u8bfb");
+    }
+}
+
 static DWORD WINAPI Worker(LPVOID) {
     PinSelf();
     guard::SnapText();
@@ -932,6 +968,9 @@ static DWORD WINAPI Worker(LPVOID) {
 
     // 退出钩子：已被命令，可以装了
     __try { InstallExitHooks(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+
+
+    LoadManifestOrReadOnly();
 
     bool modOk = false;
     for (int i = 0; i < 300 && !modOk; ++i) { modOk = ptrmode::InitModule(); if (!modOk) Sleep(200); }
@@ -1054,6 +1093,7 @@ BOOL APIENTRY DllMain(HMODULE hMod, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(hMod);
         hSelf = hMod;
+        g_selfModule = hMod;
         SetUnhandledExceptionFilter(DmCrashFilter);
         // 注意：不要用带项目名的命名内核对象（可被枚举）。
         // 用 GUID 派生的无意义名，且只做一次信号。
