@@ -1965,11 +1965,14 @@ static const int g_hookN = (int)(sizeof(g_hooks) / sizeof(g_hooks[0]));
 static void EnsureHooks(const DmmCmd& cmd) {
     // R-10：先开启行为开关，hook 一旦装上就不再卸载（避免还原竞态）。
     // 取消勾选时 stub 直接跳原函数，效果立即消失。
-    g_hQteOn     = cmd.on[112] ? 1 : 0;
-    g_hUseTimeOn = cmd.on[103] ? 1 : 0;
-    g_hSubCoinOn = cmd.on[104] ? 1 : 0;
-    g_hMiniVisOn = cmd.on[100] ? 1 : 0;
+    // 只读模式（Manifest 缺失/版本不匹配）下不启用任何 hook 行为
+    const bool ro = (g_readOnly || ptrmode::ReadOnly());
+    g_hQteOn     = (ro || !cmd.on[112]) ? 0 : 1;
+    g_hUseTimeOn = (ro || !cmd.on[103]) ? 0 : 1;
+    g_hSubCoinOn = (ro || !cmd.on[104]) ? 0 : 1;
+    g_hMiniVisOn = (ro || !cmd.on[100]) ? 0 : 1;
 
+    if (g_readOnly || ptrmode::ReadOnly()) return;   // 只读下不安装 hook
     hooktab::Ensure(g_hooks, g_hookN, "qte",     true);
     hooktab::Ensure(g_hooks, g_hookN, "usetime", true);
     hooktab::Ensure(g_hooks, g_hookN, "subcoin", true);
