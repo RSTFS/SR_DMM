@@ -23,6 +23,9 @@
 #pragma comment(lib, "dwmapi.lib")
 #include <dwmapi.h>
 #include <shobjidl.h>
+
+static void AttachShm();
+static DWORD g_targetPid = 0;   // 当前注入目标；共享内存名按它隔离
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "uuid.lib")
 
@@ -281,8 +284,9 @@ static DWORD FindGamePid() {
     HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (s == INVALID_HANDLE_VALUE) return 0;
     PROCESSENTRY32W pe = { sizeof(pe) }; DWORD pid = 0;
+    g_targetPid = 0;  // 待下面找到目标后设置
     if (Process32FirstW(s, &pe)) do {
-        if (_wcsicmp(pe.szExeFile, L"dmmdzz.exe") == 0) { pid = pe.th32ProcessID; break; }
+        if (_wcsicmp(pe.szExeFile, L"dmmdzz.exe") == 0) { pid = pe.th32ProcessID; g_targetPid = pid; break; }
     } while (Process32NextW(s, &pe));
     CloseHandle(s); return pid;
 }
@@ -334,6 +338,8 @@ static void LaunchAndInject() {
     Log("suspended create ok pid=%lu", pi.dwProcessId);
     DWORD pid = pi.dwProcessId;
     Log("pid=%lu", pid);
+    g_targetPid = pid;
+    AttachShm();          // 先建好按 pid 命名的映射，DLL 注入后直接同名打开
     char ev[64]; _snprintf(ev, sizeof(ev) - 1, "Local\\SR_DMM_ATTACH_%lu", pid);
     g_ev = CreateEventA(nullptr, TRUE, FALSE, ev); if (g_ev) ResetEvent(g_ev);
     char dll[MAX_PATH * 2]; _snprintf(dll, sizeof(dll) - 1, "%s\\SR_DMM.dll", RunDir());
@@ -385,7 +391,10 @@ static void LaunchAndInject() {
 
 // ---------------- 共享内存 ----------------
 static void AttachShm() {
-    g_map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(DmmShared), DMM_SHM_NAME_W);
+    if (!g_targetPid) { Log("shm: 尚未知目标 pid，延后挂接"); return; }
+    wchar_t wname[64] = { 0 };
+    DmmShmNameW(wname, 64, g_targetPid);
+    g_map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(DmmShared), wname);
     if (!g_map) return;
     g_shm = (DmmShared*)MapViewOfFile(g_map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(DmmShared));
     if (g_shm) {

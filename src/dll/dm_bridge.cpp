@@ -30,7 +30,9 @@ void BridgeLog(const char* fmt, ...) {
 }
 
 bool BridgeInit() {
-    g_shmMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(DmmShared), DMM_SHM_NAME);
+    char shmName[64] = { 0 };
+    DmmShmName(shmName, sizeof(shmName), GetCurrentProcessId());
+    g_shmMap = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(DmmShared), shmName);
     if (!g_shmMap) return false;
     g_shm = (DmmShared*)MapViewOfFile(g_shmMap, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(DmmShared));
     if (!g_shm) return false;

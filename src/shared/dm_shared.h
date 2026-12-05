@@ -6,6 +6,14 @@
 #define DMM_SHM_NAME    (::dm::EncStr<sizeof("Local\\SR_DMM_SHM")>("Local\\SR_DMM_SHM").get())
 #define DMM_SHM_NAME_W  (::dm::EncWStr<(sizeof(L"Local\\SR_DMM_SHM") / sizeof(wchar_t))>(L"Local\\SR_DMM_SHM").get())
 #define DMM_ATTACH_EVENT_PREFIX (::dm::EncStr<sizeof("Local\\SR_DMM_ATTACH_")>("Local\\SR_DMM_ATTACH_").get())
+// 审查建议：共享内存按目标 PID 隔离，避免多开互相污染
+#include <stdio.h>
+inline void DmmShmName(char* out, size_t cap, unsigned long pid) {
+    _snprintf_s(out, cap, _TRUNCATE, "Local\\SR_DMM_SHM_%lu", pid);
+}
+inline void DmmShmNameW(wchar_t* out, size_t cap, unsigned long pid) {
+    _snwprintf_s(out, cap, _TRUNCATE, L"Local\\SR_DMM_SHM_%lu", pid);
+}
 #define DMM_TOGGLES 96   // 旧定义（保留兼容）
 #define DMM_MAX_ID 256   // 开关/数值容量：按 id 直接索引（UI id 最大 152）
 #define DMM_SHM_MAGIC   0x4D524453u
