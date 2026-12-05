@@ -17,6 +17,7 @@
 #include "../src/dll/dm_ptr.h"
 #include "../src/shared/dm_registry.h"
 #include "../src/dll/dm_manifest.h"
+#include "../src/dll/dm_gate.h"
 
 // 布局哈希基线：改动偏移/功能表/协议版本时这个值必然变化，
 // 那时要同步改这里，并确认自己是有意为之（而不是手滑）。
@@ -247,12 +248,15 @@ static void test_registry() {
 
 #include "test_manifest.inc"
 
+#include "test_gate.inc"
+
 int main() {
     printf("=== SR_DMM offline tests ===\n");
     test_restore_counters();
     test_journal_rules();
     test_registry();
-    test_manifest();   // 审查 R-04：还原计数语义
+    test_manifest();
+    test_gate();   // 审查 R-04：还原计数语义
     TestText();
     TestEncFloat();
     TestEncBool();

@@ -15,6 +15,7 @@ static void MarkUnimplemented();
 #include "dm_hooktab.h"
 #include "dm_journal.h"
 #include "dm_manifest.h"
+#include "dm_gate.h"
 #include "dm_registry.h"
 #include "dm_names.h"
 #include "../core/dm_diag.h"
@@ -247,29 +248,18 @@ static float ComputeValue(const FeatureDesc& d, float base, float want, float la
 }
 
 void ApplyFeatures(const DmmCmd& cmd) {
-    if (g_stopping) return;
     // 等级硬约束：GUI 每帧发布当前等级，这里拦截不足级的功能
     g_tierRank = (int)cmd.tierRank;
     if (g_tierRank <= 0) {
-        // 失败关闭：等级未上报 = 无授权，不放行任何受限功能
         static bool warned = false;
         if (!warned) { warned = true; diag::DLOGE("D060t", "等级未上报，按未授权处理"); }
-    }   // stopping: no writes during unload
-    // 密钥环未就绪时，任何 EncFloat 写入都没有意义（EncF 会拒绝），明确报一次
-    if (!ptrmode::MaxIdx() || !ptrmode::KeysPtr()) {
-        static bool logged = false;
-        if (!logged) { logged = true; BridgeLog("ERR 密钥环未就绪，数值类功能无法写入（只做只读）"); }
-        return;
     }
-    if (g_paused) {
-        static DWORD pLast = 0;
-        DWORD pNow = GetTickCount();
-        if (pNow - pLast > 5000) { pLast = pNow; BridgeLog("WARN 功能写入被暂停（自检/校准未结束）"); }
-        return;
-    }
-    DWORD self = ptrmode::Inst();
-    if (g_readOnly) return;
-    if (!self || !g_offsetsOk) return;
+
+    // 统一门槛：所有写入前条件集中判定，并始终打心跳（不被挡）
+    gate::State gs = gate::Evaluate();
+    gate::Heartbeat(gs, 10000);
+    if (gs.reason != gate::R_OK) return;
+    DWORD self = gs.in.instance;
     // instance invalid: 对象首字段应该是类指针；不是就说明对象已被回收/换局，立即放弃
     {
         DWORD k = ptrmode::ReadPtr(self);
@@ -303,39 +293,8 @@ void ApplyFeatures(const DmmCmd& cmd) {
             g_lastWritten[d.id] = 0;
             g_failCount[d.id] = 0;
         }
-        if (g_shm) { g_shm->cmd.restoreAll = 0; for (int i = 0; i < F_COUNT; ++i) g_shm->cmd.on[i] = 0; }
-        return;
     }
 
-    // 写入路径心跳：一眼看出卡在哪个闸门（10 秒一次）
-    {
-        static DWORD hbLast = 0;
-        DWORD hbNow = GetTickCount();
-        if (hbNow - hbLast > 10000) {
-            hbLast = hbNow;
-            int onCount = 0;
-            for (int i = 0; i < FD_N; ++i) if (cmd.on[g_fd[i].id]) ++onCount;
-                char actIds[64] = { 0 };
-    int actCnt = 0;
-    for (int i = 0; i < DMM_MAX_ID; ++i) {
-        if (!cmd.on[i]) continue;
-        ++actCnt;
-        if (actCnt <= 6) {
-            char tmp[8];
-            _snprintf_s(tmp, sizeof(tmp), _TRUNCATE, "%s%d", actCnt > 1 ? "," : "", i);
-            strncat_s(actIds, sizeof(actIds), tmp, _TRUNCATE);
-        }
-    }
-    static DWORD beatLast = 0;
-    DWORD beatNow = GetTickCount();
-    if (beatNow - beatLast > 30000) { beatLast = beatNow;
-    diag::DLOGI("D061", "心跳 开关=%d 实例=%08X 偏移=%d 只读=%ld 密钥=%u",
-                        onCount, (unsigned)self, (int)g_offsetsOk, (long)g_paused,
-                        (long)(g_readOnly || ptrmode::ReadOnly()),
-                        (unsigned)ptrmode::MaxIdx());
-    }
-        }
-    }
 
     {
         static DWORD rvLast = 0;

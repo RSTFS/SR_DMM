@@ -30,7 +30,7 @@ if errorlevel 1 ( echo [TEST] FAIL: toolchain not ready & exit /b 1 )
 
 cl /nologo /utf-8 /MT /O2 /std:c++latest /Zc:__cplusplus /EHsc /W3 /WX /Fo:build\obj\ /D_WIN32_WINNT=0x0601 /D_CRT_SECURE_NO_WARNINGS ^
    /I src /I src\core /I src\shared /I src\dll ^
-   tests\test_main.cpp src\dll\dm_mem.cpp src\dll\dm_ptr_state.cpp src\dll\dm_discover.cpp src\dll\dm_manifest.cpp src\core\dm_diag.cpp ^
+   tests\test_main.cpp src\dll\dm_mem.cpp src\dll\dm_ptr_state.cpp src\dll\dm_discover.cpp src\dll\dm_manifest.cpp src\dll\dm_gate_logic.cpp src\core\dm_diag.cpp ^
    /link /MACHINE:X86 /NODEFAULTLIB:OLDNAMES /SUBSYSTEM:CONSOLE /OUT:build\test_SR_DMM.exe
 
 if errorlevel 1 ( echo [TEST] FAIL: build error & exit /b 1 )

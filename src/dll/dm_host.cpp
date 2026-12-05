@@ -381,7 +381,7 @@ static void DoActionImpl(int id) {
 // ---------------------------------------------------------------------------
 // 主线程钩子：PeekMessageW 每 8 次执行一次 Tick
 // ---------------------------------------------------------------------------
-static volatile long g_exiting = 0;
+volatile long g_exiting = 0;   // 对 gate 可见
 static HWND           g_gameHwnd = nullptr;   // 1=退出中，禁止 il2cpp 调用
 static void MainThreadWork();
 
