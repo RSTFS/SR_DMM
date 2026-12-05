@@ -1,6 +1,7 @@
 ﻿// dm_il2cpp.cpp - il2cpp 运行时 API 封装（用于"调方法"而非"写字段"）
 #include "dm_il2cpp.h"
 #include "dm_patch.h"
+#include "dm_journal.h"
 #include "../core/dm_diag.h"
 #include <stdio.h>
 #include <string.h>
@@ -461,6 +462,7 @@ void* HookMethodAnyPointer(const char* cls, const char* method, int argc, void* 
         if (orig && !firstSlot) *orig = (void*)v;
         if (!firstSlot) firstSlot = (BYTE*)m + off;
         if (g_slotN < 128) { g_slots[g_slotN].slot = (DWORD)((BYTE*)m + off); g_slots[g_slotN].orig = v; ++g_slotN; }
+        journal::Record(-1, journal::K_METHOD_SLOT, (DWORD)((BYTE*)m + off), v, (DWORD)newFn, cls);
         ++replaced;
         FlushInstructionCache(GetCurrentProcess(), (BYTE*)m + off, 4);
         diag::DLOGI("D053b", "tihuan %s.%s/%d offset+0x%X %08X -> %08X",

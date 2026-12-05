@@ -10,6 +10,7 @@
 
 #include "dm_bridge.h"
 #include "dm_feature.h"
+#include "dm_journal.h"
 #include "dm_il2cpp.h"
 #include "dm_ptr.h"
 #include "dm_patch.h"
@@ -25,6 +26,10 @@ extern void EarlyPatchAttempt();
 #include "../core/dm_license.h"
 #include "../core/dm_enc.h"
 #include "../shared/dm_shared.h"
+
+// 提前声明（供退出序列与上层调用）
+static bool RunExitSequence();
+int SnapRestoreAll();
 
 // ---------------------------------------------------------------------------
 // 轻量加固：隐藏线程、擦 PE 头、钉住自身
@@ -428,7 +433,9 @@ static void CleanupOnGuiGone() {
     __try { hookeng::RemoveAll(); } __except (EXCEPTION_EXECUTE_HANDLER) {}   // 走当前后端（MinHook/SafetyHook/Raw）
     diag::DLOGI("D091", "GUI 已断开：已撤销全部 hook 与补丁");
     // 自卸载：下次注入才会载入新构建，避免旧 DLL 常驻
-    if (hSelf && !InterlockedExchange(&g_unloaded, 1)) FreeLibraryAndExitThread(hSelf, 0);
+    bool clean = true;
+    __try { clean = RunExitSequence(); } __except (EXCEPTION_EXECUTE_HANDLER) { clean = false; }
+    if (clean && hSelf && !InterlockedExchange(&g_unloaded, 1)) FreeLibraryAndExitThread(hSelf, 0);
 }
 
 static void EnsureFreshInst() {
@@ -645,6 +652,51 @@ static volatile long          g_armed = 0;   // 1=用户已下达任何指令，
 static HANDLE                 g_hWorker = nullptr;    // 工作线程
 static HANDLE                 g_hSettings = nullptr;  // 配置线程
 static DWORD                  g_tidWorker = 0;
+
+
+// \u5ba1\u67e5\u5efa\u8bae\uff1a\u9000\u51fa\u5fc5\u987b\u662f\u4e00\u4e2a\u53ef\u89c2\u5bdf\u7684\u72b6\u6001\u673a\uff0c\u6b8b\u7559\u4e0d\u80fd\u4f2a\u88c5\u6210\u5df2\u6062\u590d\u3002
+enum ExitPhase { EP_RUNNING, EP_QUIESCING, EP_RESTORING, EP_VERIFYING, EP_DETACHED, EP_DEGRADED };
+static volatile long g_exitPhase = EP_RUNNING;
+static const char* ExitPhaseName(int p) {
+    switch (p) {
+    case EP_QUIESCING:  return "Quiescing";
+    case EP_RESTORING:  return "Restoring";
+    case EP_VERIFYING:  return "Verifying";
+    case EP_DETACHED:   return "Detached";
+    case EP_DEGRADED:   return "Degraded";
+    default:            return "Running";
+    }
+}
+// \u8fd4\u56de true \u8868\u793a\u5e72\u51c0\u9000\u51fa\uff08\u5141\u8bb8\u5378\u8f7d\uff09
+static bool RunExitSequence() {
+    InterlockedExchange(&g_exitPhase, EP_QUIESCING);
+    diag::DLOGI("D078", "\u9000\u51fa\u5e8f\u5217\uff1a%s", ExitPhaseName(EP_QUIESCING));
+    InterlockedExchange(&g_stopping, 1);
+
+    InterlockedExchange(&g_exitPhase, EP_RESTORING);
+    int snapOk = 0, hookOk = 0, jOk = 0;
+    __try { snapOk = SnapRestoreAll(); }               __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { hookOk = il2::RestoreHookSlots(); }        __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { jOk    = journal::RestoreAll(); }          __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { patch::RestoreAll(); }                     __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { hookeng::RemoveAll(); }                    __except (EXCEPTION_EXECUTE_HANDLER) {}
+    diag::DLOGI("D078", "\u9000\u51fa\u5e8f\u5217\uff1a%s \u5feb\u7167=%d hook=%d \u8d26\u672c=%d",
+                ExitPhaseName(EP_RESTORING), snapOk, hookOk, jOk);
+
+    InterlockedExchange(&g_exitPhase, EP_VERIFYING);
+    int residual = journal::Count(journal::S_APPLIED) + journal::Count(journal::S_FAILED) + journal::Count(journal::S_CONFLICT);
+    int phase;
+    if (residual == 0) { phase = EP_DETACHED; }
+    else               { phase = EP_DEGRADED; }
+    InterlockedExchange(&g_exitPhase, phase);
+    diag::DLOGI("D078", "\u9000\u51fa\u5e8f\u5217\uff1a%s\uff08\u6b8b\u7559 %d\uff09", ExitPhaseName(phase), residual);
+    if (phase == EP_DEGRADED) {
+        diag::DLOGE("D079", "\u4ecd\u6709 %d \u9879\u4fee\u6539\u672a\u6062\u590d\uff0cDLL \u4fdd\u6301\u9a7b\u7559\uff0c\u4e0d\u6267\u884c\u5378\u8f7d", residual);
+        return false;   // \u4e0d\u5141\u8bb8\u5378\u8f7d
+    }
+    return true;
+}
+
 
 static void Shutdown() {
     if (InterlockedExchange(&g_cleaned, 1)) return;   // 幂等

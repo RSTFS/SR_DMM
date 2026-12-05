@@ -203,9 +203,31 @@ static void test_restore_counters() {
     CHECK(restored == 1);   // restore: 仅计入真正还原的项
 }
 
+
+// 审查：账本还原规则（逆序、冲突、代次）的纯逻辑复现
+static void test_journal_rules() {
+    const unsigned ANY = 0xFFFFFFFFu;
+    int restored = 0, conflict = 0, gone = 0;
+    auto restore = [&](unsigned expected, unsigned cur, unsigned orig, int gen, int curGen) {
+        if (gen != curGen) { ++gone; return; }
+        if (expected != ANY && cur != expected && cur != orig) { ++conflict; return; }
+        if (cur == orig) { ++restored; return; }
+        ++restored;
+    };
+    restore(0xAA, 0xAA, 0x11, 1, 1);      // 正常：当前是我方值 -> 还原
+    restore(0xAA, 0xBB, 0x11, 1, 1);      // 第三方改过 -> 冲突
+    restore(ANY, 0xBB, 0x11, 1, 1);       // 通配（快照）-> 不判冲突
+    restore(0xAA, 0xAA, 0x11, 1, 2);      // 代次不符 -> 目标消失
+    restore(0xAA, 0x11, 0x11, 1, 1);      // 已被改回原值 -> 视为已还原
+    CHECK(restored == 3);
+    CHECK(conflict == 1);
+    CHECK(gone == 1);
+}
+
 int main() {
     printf("=== SR_DMM offline tests ===\n");
-    test_restore_counters();   // 审查 R-04：还原计数语义
+    test_restore_counters();
+    test_journal_rules();   // 审查 R-04：还原计数语义
     TestText();
     TestEncFloat();
     TestEncBool();

@@ -13,6 +13,7 @@ static void MarkUnimplemented();
 #include "dm_patch.h"
 #include "hook_engine.h"
 #include "dm_hooktab.h"
+#include "dm_journal.h"
 #include "dm_names.h"
 #include "../core/dm_diag.h"
 #include "../core/dm_enc.h"
@@ -32,6 +33,7 @@ void SnapSave(DWORD addr) {
     DWORD v = 0;
     __try { v = *(DWORD*)addr; } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
     g_snap[g_snapN].addr = addr; g_snap[g_snapN].old = v; g_snap[g_snapN].used = true; ++g_snapN;
+    journal::Record(-1, journal::K_FIELD, addr, v, journal::kAnyValue, "snap");
 }
 
 int SnapRestoreAll() {
