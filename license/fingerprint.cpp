@@ -1,4 +1,4 @@
-// fingerprint.cpp - 打印本机设备指纹（与客户端一致）
+﻿// fingerprint.cpp - 打印本机设备指纹（与客户端一致）
 #include <stdio.h>
 #include "../src/core/dm_hwid.h"
 

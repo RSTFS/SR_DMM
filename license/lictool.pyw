@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """SR_DMM 授权工具：Ed25519 / 期限 / 设备指纹"""
 import base64, hashlib, os, re, struct, zipfile, tkinter as tk
@@ -119,10 +119,10 @@ class App:
         self.mode = ttk.Combobox(root, state="readonly", values=["指定", "无"])
         self.mode.set("指定"); self.mode.place(x=60, y=208, width=80, height=24)
         self.mode.bind("<<ComboboxSelected>>", self.on_mode)
-        label(152, 212, "指纹(12 位)", 90)
+        label(152, 212, "指纹(16 位)", 90)
         self.hw = ttk.Entry(root); self.hw.place(x=246, y=208, width=180, height=24)
         self.hw.configure(state="disabled")
-        self.hint = ttk.Label(root, text="指定：需填 12 位指纹", style="Field.TLabel")
+        self.hint = ttk.Label(root, text="指定：需填 16 位指纹", style="Field.TLabel")
         self.hint.place(x=436, y=212, width=248, height=18)
 
         # 有效期
@@ -166,7 +166,7 @@ class App:
         need = self.mode.get() == "指定"
         self.hw.configure(state="normal" if need else "disabled")
         if not need: self.hw.delete(0, "end")
-        self.hint.configure(text="指定：需填 12 位指纹" if need else "无：不校验指纹（不防复制）")
+        self.hint.configure(text="指定：需填 16 位指纹" if need else "无：不校验指纹（不防复制）")
         self.refresh()
 
     def on_days(self):
@@ -216,8 +216,16 @@ class App:
         d = os.path.join(os.path.expanduser("~"), ".srdmm")
         try:
             os.makedirs(d, exist_ok=True)
-            open(os.path.join(d, "sign_key.txt"), "w", encoding="utf-8").write(sk.hex())
-            self.info("新私钥已写入 " + os.path.join(d, "sign_key.txt"), "ok")
+            # 审查 R-18：覆盖前先备份旧钥，避免误点"生成"导致已发许可证无法续签
+            _kp = os.path.join(d, "sign_key.txt")
+            if os.path.exists(_kp):
+                import shutil, datetime
+                _bak = _kp + ".bak." + datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+                shutil.copy2(_kp, _bak)
+                self.info("旧私钥已备份为 " + os.path.basename(_bak), "ok")
+            open(_kp, "w", encoding="utf-8").write(sk.hex())
+            self.info("新私钥已写入 " + _kp, "ok")
+            self.info("注意：换钥后需重新编译客户端（公钥内置）", "warn")
         except Exception as e:
             self.info("私钥保存失败：" + str(e), "err")
         self.info("公钥: " + base64.b64encode(publickey(sk)).decode(), "ok")
@@ -231,7 +239,7 @@ class App:
         mode = {"指定":"specified", "无":"none"}[self.mode.get()]
         hw = self.hw.get().strip().upper()
         if mode == "specified":
-            if not re.fullmatch(r"[0-9A-F]{12}", hw): return None, "指定模式需填 12 位十六进制指纹"
+            if not re.fullmatch(r"[0-9A-F]{16}", hw): return None, "指定模式需填 16 位十六进制指纹"
         else: hw = ""
         if self.is_perm():
             exp = PERM

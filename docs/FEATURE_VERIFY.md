@@ -1,60 +1,56 @@
-# 功能验证清单（14 项）
+# 功能验证清单（2026-12-04 23:35）
 
-> 生成时间：2026-12-04。依据：dump.cs + 运行日志（D060 / D060c / D232 / D231）。
-> 判定标准：**写入成功**（D060 成功数增长）+ **体感生效**（对局内可见可测）。
+## 一、数据类（字段写入）
 
-## A 类：数值属性（改 PlayerController 的 Properties，已验证写入成功）
-
-| # | 功能 | 目标字段 | 验证方法 | 已知状态 |
-|---|---|---|---|---|
-| 0 | 移动速度 | Movement.speed 0x9C+0x08 | 走两步看位移；开 D231 速度探针应见位移/s 上升 | ✅ 有效 |
-| 1 | 跳跃初速 | Movement.jumpVelocity +0x28 | 起跳高度明显变高 | ✅ 有效 |
-| 2 | 跳跃间隔 | Movement.jumpInterval +0x38 | 连跳更频繁 | ✅ 有效 |
-| 3 | 加速倍率 | Movement.speedUpFactor +0x10 | 冲刺/加速状态更快 | ✅ 有效（仅加速时） |
-| 5 | 跳跃随机 | Movement.jumpVariance +0x30 | 连续跳跃高度不一致程度 | ⚪ 手感参数，收益低 |
-| 6 | 倒地速度 | Movement.dyingMove +0x40 | 倒地爬行速度 | ✅ 有效 |
-| 12 | 减速抗性 | Movement.speedDownFactor +0x18 | **仅被减速时生效**，需踩夹/被技能减速观察 | ✅ 条件生效 |
-| 13 | 速度平滑 | VelocityCaculator.m_Interval | 转向跟随更紧/更飘 | ⚪ 手感参数 |
-
-## B 类：明文 float（易被重建打断）
-
-| # | 功能 | 目标字段 | 验证方法 | 已知状态 |
-|---|---|---|---|---|
-| 7 | 复活速度 | Battle.rebornSpeed 0xA4+0x2C | 死后复活读条速度 | ⚠️ 部分（子对象重建时会失败） |
-| 8 | 商店冷却 | Battle.ingameStoreColdDownSpeedUp 0xA4+0x30 | 商店购买冷却 | ✅ 有效（下限 1，不能设 0） |
-
-## C 类：交互（已验证：只影响本地进度条）
-
-| # | 功能 | 机制 | 结论 |
-|---|---|---|---|
-| 4 | 交互速度 | hook `UsableObject.AddUsingTime`（MinHook），缩放 timeFIntRaw | 服务端有 `addUsingTimeThreshold` 对账 → **仅本地/有限**；倍率已按阈值推导（默认 ×2） |
-
-## D 类：视野（改动配置字段，不被渲染层读取）
-
-| # | 功能 | 目标字段 | 已知状态 |
-|---|---|---|---|
-| 9 | 相机高度 | View.cameraHeight 0xA0+0x08 | ❌ 无效（相机不读该字段） |
-| 10 | 视野距离 | 已改为直接 set_fieldOfView | ⚠️ 待验证（D045e 是否报找不到 Camera） |
-| 11 | 隐蔽视野 | View.hidingPlayerViewDistance 0xA0+0x18 | ❌ 无效（可见性判定不在字段） |
-
-## 小地图透视（开关项，非滑块）
-
-三条路线，靠日志判定走到哪一步：
-
-| 日志 | 含义 | 下一步 |
+| 功能 | 目标 | 状态 |
 |---|---|---|
-| `D045j 3/3` | IsCanShowInMiniMap 补丁成功 | 看图标是否出现 |
-| `D045c N` | 图标控件被激活的个数 | N>0 才有意义 |
-| `D045f N` | FogViewObject 静态表命中 | 最理想 |
-| `D045g / D045i` | 类/字段/表读取失败 | 需改读法 |
+| 移动速度 | Movement.speed 0x9C+0x08 | ✅ 有效 |
+| 跳跃初速 | Movement.jumpVelocity +0x28 | ✅ 有效 |
+| 跳跃间隔 | Movement.jumpInterval +0x38 | ✅ 有效 |
+| 加速倍率 | Movement.speedUpFactor +0x10 | ✅ 有效 |
+| 倒地速度 | Movement.dyingMove +0x40 | ✅ 有效 |
+| 减速抗性 | Movement.speedDownFactor +0x18 | ⚠️ 仅技能减速 |
+| 商店冷却 | Battle.ingameStoreColdDownSpeedUp +0x30 | ✅ 有效（钳制到 1..100） |
+| 复活速度 | Battle.rebornSpeed +0x2C | ⚠️ 子对象重建会断 |
+| 武器射速 | 自动探测 LevelProperties.m_AttackInterval | 🔍 D037 |
 
-## 判读速查
+## 二、指针层 hook（新增，不碰代码段）
+
+| 功能 | 方法 | 日志 |
+|---|---|---|
+| 完美出锁 | UsableObject.NotifyQTEResult | D053b/D053c/D053d |
+| 交互加速 | UsableObject.AddUsingTime（缩放 timeFIntRaw） | D046b |
+| 购物无消耗 | PlayerController.SubCoin（直接返回 0） | D049c |
+| 小地图可见 | UIInGameMiniMapItemBaseCtr.IsCanShowInMiniMap（返回 true） | D045m |
+| 命中计数 | 每 5 秒汇总 | D055 |
+
+## 三、数据/调用类开关
+
+| 开关 | 实现 | 状态 |
+|---|---|---|
+| 地图透视 | 静态表清标志 + 直呼 ShowMiniMapItemByConfig | 🔍 D045k |
+| 屏蔽出锁 | QTEProperties.triggerRate = 0 | 🔍 D048e |
+| 交互最短时间 | m_TimeComsuption = MinUsingTimeLimit | 🔍 D046a |
+| 购物无消耗（数据） | 按钮标价 0 + m_CoinNum 拉高 | 🔍 D049a/b |
+
+## 四、已移除（假功能）
+
+| 项 | 原因 |
+|---|---|
+| 硬件断点 | 机制可用但靶点错误，已被指针层取代 |
+| 抢先补丁 | D052a 0/3 已证伪 |
+| 改代码段（MinHook/SafetyHook 打 il2cpp） | SEC_NO_CHANGE 锁死 |
+| 遗留 13 个无 UI 绑定的老开关（120/121/125/132/135/142/143/152/111/112/113 冲突） | id 冲突且无入口 |
+
+## 五、日志速查
 
 ```
-D060   功能名(id) 写入 成功X 失败Y      → 写入通道是否通
-D060c  功能名(id) 被改回 Z%            → 游戏是否覆盖（>50% 视为无效）
-D231   速度探针 speed=V 位移=D/s        → 移动速度是否真的生效
-D232   字段探针 raw/idx/dec             → 字段是否错位
-D047a  交互 hook 已安装                 → MinHook 是否成功
-D045*  小地图各路线命中情况
+D000 构建/hook 后端/C++ 标准      D001 渲染器（未启用）
+D037 武器射速探测                D045k 小地图直呼统计
+D046a 交互时长                   D046b AddUsingTime 命中
+D048e 屏蔽出锁命中               D049a/b 购物数据路径
+D049c SubCoin 命中               D053a MethodInfo 页属性
+D053b 指针替换偏移               D053c 替换结果/守护
+D053d QTE 栈快照                 D054a 模块可写性
+D055 hook 命中汇总               D073 值域钳制/拒绝
 ```

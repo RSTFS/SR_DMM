@@ -13,6 +13,8 @@
 #include "dm_il2cpp.h"
 #include "dm_ptr.h"
 #include "dm_patch.h"
+#include "hook_engine.h"
+extern void EarlyPatchAttempt();
 #include "mhook/MinHook.h"
 #include "dm_hook.h"
 #include "dm_probe.h"
@@ -34,6 +36,9 @@ static void HideCurrentThread() {
     Fn p = (Fn)GetProcAddress(nt, "NtSetInformationThread");
     if (p) p(GetCurrentThread(), 17 /*ThreadHideFromDebugger*/, nullptr, 0);
 }
+
+static HMODULE hSelf = nullptr;
+static volatile long g_unloaded = 0;
 
 static void PinSelf() {
     HMODULE self = nullptr;
@@ -269,18 +274,18 @@ static void DoEmote(DWORD inst, int animId) {
 static void DoAddCoin(DWORD inst, int type) {
     if (!il2::Ready() && !il2::Init()) return;
     void* k = il2::FindClass("", "PlayerController");
-    void* m = k ? il2::FindMethod(k, "AddCoin", 5) : nullptr;
-    if (!m) {
-        // 参数个数不对时不校验个数再试一次
-        m = k ? il2::FindMethod(k, "AddCoin", -1) : nullptr;
-    }
+    // 真实签名（dump 8775 行）：int AddCoin(int reason, float random01,
+    //   int overrideCoin=0, float ratio=0, Transform start, bool startInUI=False) —— 共 6 参
+    void* m = k ? il2::FindMethod(k, "AddCoin", 6) : nullptr;
+    if (!m) m = k ? il2::FindMethod(k, "AddCoin", -1) : nullptr;
     if (!m) { BridgeLog("ERR 未找到 AddCoin"); return; }
-    int   reason = 0;
-    float rnd    = 0.5f;
-    int   amount = 1000;
-    float ratio  = 1.0f;
-    void* star   = nullptr;
-    void* params[5] = { &reason, &rnd, &amount, &ratio, &star };
+    int   reason   = 0;
+    float rnd      = 0.5f;
+    int   amount   = 1000;
+    float ratio    = 1.0f;
+    void* star     = nullptr;
+    bool  startInUI = false;
+    void* params[6] = { &reason, &rnd, &amount, &ratio, &star, &startInUI };
     char err[64] = { 0 };
     il2::Invoke(m, (void*)inst, params, err, sizeof(err));
     diag::DLOGI("D080", "AddCoin type=%d err=%s", type, err[0] ? err : "none");
@@ -374,21 +379,28 @@ static HWND           g_gameHwnd = nullptr;   // 1=退出中，禁止 il2cpp 调
 static void MainThreadWork();
 
 typedef BOOL (WINAPI* PFN_PeekMessageW)(LPMSG, HWND, UINT, UINT, UINT);
-static PFN_PeekMessageW g_oPeek = nullptr;
+static PFN_PeekMessageW g_oPeek  = nullptr;   // W 版原函数
+static PFN_PeekMessageW g_oPeekA = nullptr;   // A 版原函数（顺序兼容）
 typedef BOOL (WINAPI* PFN_GetMessageW)(LPMSG, HWND, UINT, UINT);
-static PFN_GetMessageW  g_oGetMsg = nullptr;
+static PFN_GetMessageW  g_oGetMsg  = nullptr;
+static PFN_GetMessageW  g_oGetMsgA = nullptr;
 typedef LRESULT (WINAPI* PFN_DispatchMessageW)(const MSG*);
-static PFN_DispatchMessageW g_oDispatch = nullptr;
+static PFN_DispatchMessageW g_oDispatch  = nullptr;
+static PFN_DispatchMessageW g_oDispatchA = nullptr;
 static LRESULT WINAPI Hook_DispatchMessage(const MSG* m) {
     long t = InterlockedIncrement(&g_mtTicks);
     if (!g_stopping && (t & 7) == 0) { __try { MainThreadWork(); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
-    return g_oDispatch ? g_oDispatch(m) : 0;
+    if (g_oDispatch)  return g_oDispatch(m);
+    if (g_oDispatchA) return g_oDispatchA(m);
+    return 0;
 }
 
 static BOOL WINAPI Hook_GetMessageW(LPMSG m, HWND h, UINT a, UINT b) {
     long t = InterlockedIncrement(&g_mtTicks);
     if (!g_stopping && (t & 7) == 0) { __try { MainThreadWork(); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
-    return g_oGetMsg ? g_oGetMsg(m, h, a, b) : FALSE;
+    if (g_oGetMsg)  return g_oGetMsg(m, h, a, b);
+    if (g_oGetMsgA) return g_oGetMsgA(m, h, a, b);
+    return FALSE;
 }
 static volatile DWORD   g_lastTick = 0;
 static volatile DWORD   g_mainTid = 0;      // 游戏 UI 线程 ID（主线程）
@@ -401,14 +413,22 @@ static volatile long    g_pendingAction = 0;
 
 // 主线程发现：只在游戏自己的线程里调 il2cpp，避免 GC suspend 失败
 // 实例失效（对象被重建/释放）则重新抓取
+static void CrashClear();
+
+
 static void CleanupOnGuiGone() {
     static bool done = false;
     if (done) return;
     done = true;
     InterlockedExchange(&g_exiting, 1);
+    __try { CrashClear(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
     __try { patch::RestoreAll(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { MH_DisableHook(MH_ALL_HOOKS); MH_Uninitialize(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { RestoreAllFeatures(); } __except (EXCEPTION_EXECUTE_HANDLER) {}      // R-04：字段/快照还原
+    __try { il2::RestoreHookSlots(); } __except (EXCEPTION_EXECUTE_HANDLER) {}   // R-01：指针还原
+    __try { hookeng::RemoveAll(); } __except (EXCEPTION_EXECUTE_HANDLER) {}   // 走当前后端（MinHook/SafetyHook/Raw）
     diag::DLOGI("D091", "GUI 已断开：已撤销全部 hook 与补丁");
+    // 自卸载：下次注入才会载入新构建，避免旧 DLL 常驻
+    if (hSelf && !InterlockedExchange(&g_unloaded, 1)) FreeLibraryAndExitThread(hSelf, 0);
 }
 
 static void EnsureFreshInst() {
@@ -520,6 +540,10 @@ static void MainThreadWork() {
     if (act) { __try { DoAction((int)act, (int)(g_shm ? g_shm->cmd.actionParam : 0)); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
 
     if (!g_shm || g_shm->cmd.quit) { ApplyEnd(); return; }
+    { static bool s_once = false; if (!s_once) { s_once = true;
+        diag::DLOGI("D000", "SR_DMM.dll \u6784\u5efa=%s %s GameAssembly=%08X hook=%s C++=%ld",
+                    __DATE__, __TIME__, (unsigned)GetModuleHandleA("GameAssembly.dll"), hookeng::BackendName(), (long)__cplusplus); } }
+    if (g_shm && g_shm->cmd.on[108]) { __try { EarlyPatchAttempt(); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
     DiscoverOnMainThread();   // 附带实例发现（主线程）
     EnsureFreshInst();
     DmmCmd cmd = BridgePoll();
@@ -534,7 +558,10 @@ static BOOL WINAPI Hook_PeekMessageW(LPMSG msg, HWND hwnd, UINT mn, UINT mx, UIN
     if (!g_stopping && (t & 7) == 0) {
         __try { MainThreadWork(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
     }
-    return g_oPeek ? g_oPeek(msg, hwnd, mn, mx, rm) : FALSE;
+    // 审查 R-02：A/W 不能共用原函数。若 W 未记录则用 A 的。
+    if (g_oPeek)  return g_oPeek(msg, hwnd, mn, mx, rm);
+    if (g_oPeekA) return g_oPeekA(msg, hwnd, mn, mx, rm);
+    return FALSE;
 }
 
 // ---------------------------------------------------------------------------
@@ -589,16 +616,16 @@ static void InstallMainThreadHook() {
         if (!mods[i]) continue;
         n += PatchIatOf(mods[i], "user32.dll", "PeekMessageW", (void*)Hook_PeekMessageW, (void**)&g_oPeek);
         n += PatchIatOf(mods[i], "USER32.dll", "PeekMessageW", (void*)Hook_PeekMessageW, (void**)&g_oPeek);
-        n += PatchIatOf(mods[i], "user32.dll", "PeekMessageA", (void*)Hook_PeekMessageW, (void**)&g_oPeek);
-        n += PatchIatOf(mods[i], "USER32.dll", "PeekMessageA", (void*)Hook_PeekMessageW, (void**)&g_oPeek);
+        n += PatchIatOf(mods[i], "user32.dll", "PeekMessageA", (void*)Hook_PeekMessageW, (void**)&g_oPeekA);
+        n += PatchIatOf(mods[i], "USER32.dll", "PeekMessageA", (void*)Hook_PeekMessageW, (void**)&g_oPeekA);
         n += PatchIatOf(mods[i], "user32.dll", "GetMessageW",  (void*)Hook_GetMessageW,   (void**)&g_oGetMsg);
         n += PatchIatOf(mods[i], "USER32.dll", "GetMessageW",  (void*)Hook_GetMessageW,   (void**)&g_oGetMsg);
-        n += PatchIatOf(mods[i], "user32.dll", "GetMessageA",  (void*)Hook_GetMessageW,   (void**)&g_oGetMsg);
-        n += PatchIatOf(mods[i], "USER32.dll", "GetMessageA",  (void*)Hook_GetMessageW,   (void**)&g_oGetMsg);
+        n += PatchIatOf(mods[i], "user32.dll", "GetMessageA",  (void*)Hook_GetMessageW,   (void**)&g_oGetMsgA);
+        n += PatchIatOf(mods[i], "USER32.dll", "GetMessageA",  (void*)Hook_GetMessageW,   (void**)&g_oGetMsgA);
         n += PatchIatOf(mods[i], "user32.dll", "DispatchMessageW", (void*)Hook_DispatchMessage, (void**)&g_oDispatch);
         n += PatchIatOf(mods[i], "USER32.dll", "DispatchMessageW", (void*)Hook_DispatchMessage, (void**)&g_oDispatch);
-        n += PatchIatOf(mods[i], "user32.dll", "DispatchMessageA", (void*)Hook_DispatchMessage, (void**)&g_oDispatch);
-        n += PatchIatOf(mods[i], "USER32.dll", "DispatchMessageA", (void*)Hook_DispatchMessage, (void**)&g_oDispatch);
+        n += PatchIatOf(mods[i], "user32.dll", "DispatchMessageA", (void*)Hook_DispatchMessage, (void**)&g_oDispatchA);
+        n += PatchIatOf(mods[i], "USER32.dll", "DispatchMessageA", (void*)Hook_DispatchMessage, (void**)&g_oDispatchA);
     }
     diag::DLOGI("D071", "主线程钩子 %d 处", n);
     BridgeLog(n ? "OK 主线程钩子已挂接" : "WARN 主线程钩子未挂上（写入将退化为后台线程）");
@@ -614,6 +641,7 @@ static PFN_ExitProcess        g_oExit = nullptr;
 static PFN_RtlExitUserProcess g_oRtlExit = nullptr;
 static PFN_CrtExit            g_oCrtExit = nullptr;
 static volatile long          g_cleaned = 0;
+static volatile long          g_armed = 0;   // 1=用户已下达任何指令，才开始重型初始化
 static HANDLE                 g_hWorker = nullptr;    // 工作线程
 static HANDLE                 g_hSettings = nullptr;  // 配置线程
 static DWORD                  g_tidWorker = 0;
@@ -633,7 +661,13 @@ static void Shutdown() {
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
     __try { RestoreIatHooks(); }   __except (EXCEPTION_EXECUTE_HANDLER) {}
     __try { RestoreAllFeatures(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { il2::RestoreHookSlots(); } __except (EXCEPTION_EXECUTE_HANDLER) {}   // 审查 R-01：按登记簿全量还原 hook
     __try { diag::Shutdown(); }    __except (EXCEPTION_EXECUTE_HANDLER) {}
+    // 尝试自卸载：避免旧 DLL 常驻导致“没注入却有密钥”与旧 bug 持续生效
+    __try {
+        InterlockedExchange(&g_unloaded, 1);
+        FreeLibrary(hSelf);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 
 static void WINAPI Hook_ExitProcess(UINT code) {
@@ -730,9 +764,61 @@ static void GuardTick() {
     }
 }
 
+// ===== \u5d29\u6e83\u5faa\u73af\u9632\u62a4 =====
+// \u591a\u6b21\u5d29\u6e83\u4f1a\u88ab CrashSight \u4e0a\u62a5\u3001\u4e5f\u4f1a\u7d2f\u79ef\u5f02\u5e38\u4fe1\u53f7\u3002
+// \u505a\u6cd5\uff1a\u542f\u52a8\u65f6\u5199\u4e00\u4e2a\u6807\u8bb0\uff0c\u6b63\u5e38\u9000\u51fa\u65f6\u5220\u9664\uff1b
+// \u4e0b\u6b21\u542f\u52a8\u53d1\u73b0\u6807\u8bb0\u4ecd\u5728 \u2192 \u4e0a\u6b21\u662f\u5d29\u6e83\u9000\u51fa \u2192 \u8ba1\u6570 +1\u3002
+// \u8fde\u7eed 3 \u6b21 \u2192 \u672c\u6b21\u53ea\u8bfb\uff0c\u4e0d\u505a\u4efb\u4f55\u5199\u5165\u4e0e hook\u3002
+static char g_crashFlag[MAX_PATH] = { 0 };
+
+static void CrashDir(char* out, int cap) {
+    HMODULE m = nullptr;
+    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (LPCSTR)&CrashDir, &m);
+    char full[MAX_PATH] = { 0 };
+    if (m) GetModuleFileNameA(m, full, MAX_PATH);
+    char* slash = strrchr(full, '\\');
+    if (slash) *slash = 0;
+    _snprintf_s(out, cap, _TRUNCATE, "%s", full[0] ? full : ".");
+}
+
+static int CrashBreaker() {
+    char dir[MAX_PATH] = { 0 };
+    CrashDir(dir, MAX_PATH);
+    char flag[MAX_PATH] = { 0 };
+    _snprintf_s(flag, sizeof(flag), _TRUNCATE, "%s\\_dmm_crash.flag", dir);
+    int crashes = 0;
+    // 读历史计数（与 flag 同目录的小文件）
+    CrashDir(dir, MAX_PATH);
+    char cnt[MAX_PATH] = { 0 };
+    _snprintf_s(cnt, sizeof(cnt), _TRUNCATE, "%s\\_dmm_crash.cnt", dir);
+    FILE* f = nullptr;
+    if (fopen_s(&f, cnt, "r") == 0 && f) { if (fscanf_s(f, "%d", &crashes) != 1) crashes = 0; fclose(f); }
+    FILE* chk = nullptr;
+    if (fopen_s(&chk, flag, "r") == 0 && chk) {
+        fclose(chk);
+        ++crashes;
+        diag::DLOGE("D094", "\u4e0a\u6b21\u672a\u6b63\u5e38\u9000\u51fa\uff08\u7591\u4f3c\u5d29\u6e83\uff09\uff0c\u7d2f\u8ba1 %d \u6b21", crashes);
+    }
+    if (fopen_s(&f, cnt, "w") == 0 && f) { fprintf(f, "%d", crashes); fclose(f); }
+    // 写本次标记
+    if (fopen_s(&f, flag, "w") == 0 && f) { fprintf(f, "%lu", GetTickCount()); fclose(f); }
+    _snprintf_s(g_crashFlag, sizeof(g_crashFlag), _TRUNCATE, "%s", flag);
+    return crashes;
+}
+
+static void CrashClear() {
+    if (g_crashFlag[0]) DeleteFileA(g_crashFlag);
+    char dir[MAX_PATH] = { 0 };
+    CrashDir(dir, MAX_PATH);
+    char cnt[MAX_PATH] = { 0 };
+    _snprintf_s(cnt, sizeof(cnt), _TRUNCATE, "%s\\_dmm_crash.cnt", dir);
+    FILE* f = nullptr;
+    if (fopen_s(&f, cnt, "w") == 0 && f) { fprintf(f, "0"); fclose(f); }
+}
+
 static DWORD WINAPI Worker(LPVOID) {
     PinSelf();
-    HideCurrentThread();
     guard::SnapText();
     if (!DllSelfCheck()) {
         diag::Init("cheat");
@@ -752,7 +838,38 @@ static DWORD WINAPI Worker(LPVOID) {
     diag::DLOGI("D001", "SR_DMM %s built %s", DMM_VERSION_STR, DMM_BUILD_TIME);
     if (!g_shm) { diag::DLOGE("D901", "共享内存映射失败，放弃"); return 0; }
 
-    // 退出钩子先装：即使模块初始化失败，退出时也要能清理
+    // ===== 懒初始化：用户没下达任何指令前，不做任何"动作”——
+    // 不装钩子、不读密钥、不扫内存，只等待。降低"什么都没开也被发现"的暴露。
+    {
+        static bool s_waitLogged = false;
+        while (!g_armed && !g_stopping) {
+            if (g_shm) {
+                // 审查 R-08：纯动作（扫描/自检/导出）也必须能唤醒调度，
+                // 不能只靠"功能开关"这个电平信号。
+                if (g_shm->cmd.actionId) { g_armed = 1; break; }
+                for (int i = 0; i < DMM_MAX_ID; ++i) {
+                    if (g_shm->cmd.on[i]) { g_armed = 1; break; }
+                }
+            }
+            if (g_armed) break;
+            if (!s_waitLogged) { s_waitLogged = true; diag::DLOGI("D002", "待命令状态：未装钩子、未读内存"); }
+        Sleep(200);
+        }
+        if (g_stopping) return 0;
+    }
+    if (g_shm && g_shm->cmd.actionId) diag::DLOGI("D002b", "因动作指令 %u 而唤醒", g_shm->cmd.actionId);
+    __try { HideCurrentThread(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    {
+        int c = CrashBreaker();
+        if (c >= 3) {
+            InterlockedExchange(&g_readOnly, 1);
+            ptrmode::SetReadOnly(true);
+            diag::DLOGE("D094", "连续崩溃 %d 次，本次进入只读模式（不写、不 hook）", c);
+            BridgeLog("WARN 连续崩溃 %d 次，已降为只读", c);
+        }
+    }
+
+    // 退出钩子：已被命令，可以装了
     __try { InstallExitHooks(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
 
     bool modOk = false;
@@ -789,8 +906,23 @@ static DWORD WINAPI Worker(LPVOID) {
         }
         if (!ptrmode::Inst()) {
             // 主线程钩子未触发时的兜底：用已知 RVA 定位类槽位（纯内存，不调 il2cpp）
-            if (!ptrmode::ga_class() && !ptrmode::pc_slot()) ptrmode::FindPcSlot();
-            ptrmode::InitInst();
+            __try {
+                // 先用 il2cpp 拿到真实类指针，再按值扫槽位（不依赖硬编码 RVA）
+                DWORD k = ptrmode::ga_class();
+                if (!k) {
+                    void* kk = il2::FindClass("", "PlayerController");
+                    if (!kk) kk = il2::FindClass("UnityEngine", "PlayerController");
+                    if (kk) { ptrmode::set_class((DWORD)kk); k = (DWORD)kk;
+                              diag::DLOGI("D031g", "il2cpp 类指针=%08X", k); }
+                }
+                if (!ptrmode::pc_slot() && k) {
+                    DWORD slot = 0;
+                    if (ptrmode::FindSlotByValue(k, &slot)) { ptrmode::set_pc_slot(slot);
+                        diag::DLOGI("D031f", "PlayerController 按值命中槽位=%08X", slot); }
+                }
+                if (!ptrmode::ga_class() && !ptrmode::pc_slot()) ptrmode::FindPcSlot();
+            } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            __try { ptrmode::InitInst(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
             BridgePublish(0, 0, 0, 0, baseSpeed, baseFog);
             Sleep(200);
             continue;
@@ -841,13 +973,38 @@ diag::DLOGI("D070", "心跳 mt=%u mainTid=%u lastTick=%ums inst=%08X on=%d",
     }
 }
 
+// ===== \u5d29\u6e83\u5b9a\u4f4d\uff1a\u672a\u5904\u7406\u5f02\u5e38\u8fc7\u6ee4\u5668 =====
+static LONG WINAPI DmCrashFilter(EXCEPTION_POINTERS* ep) {
+    DWORD code = ep->ExceptionRecord->ExceptionCode;
+    DWORD addr = (DWORD)ep->ExceptionRecord->ExceptionAddress;
+    char mod[MAX_PATH] = "?";
+    HMODULE h = nullptr;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           (LPCSTR)addr, &h) && h) {
+        GetModuleFileNameA(h, mod, MAX_PATH);
+    }
+    DWORD rva = h ? (addr - (DWORD)h) : 0;
+    diag::DLOGE("D092", "\u672a\u5904\u7406\u5f02\u5e38 code=0x%08X addr=%08X \u6a21\u5757=%s+0x%X",
+                code, addr, mod, rva);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
 BOOL APIENTRY DllMain(HMODULE hMod, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(hMod);
-        char evName[64];
-        _snprintf_s(evName, sizeof(evName), _TRUNCATE, "Local\\SR_DMM_ATTACH_%lu", GetCurrentProcessId());
-        HANDLE hev = CreateEventA(nullptr, TRUE, FALSE, evName);
-        if (hev) { SetEvent(hev); CloseHandle(hev); }
+        hSelf = hMod;
+        SetUnhandledExceptionFilter(DmCrashFilter);
+        // 注意：不要用带项目名的命名内核对象（可被枚举）。
+        // 用 GUID 派生的无意义名，且只做一次信号。
+        {
+            // 必须与 GUI 使用同一协议名（DMM_ATTACH_EVENT_PREFIX + pid），
+            // 否则 GUI 等不到信号，会反复超时并重复注入。
+            char evName[80];
+            _snprintf_s(evName, sizeof(evName), _TRUNCATE, "%s%lu",
+                        DMM_ATTACH_EVENT_PREFIX, GetCurrentProcessId());
+            HANDLE hev = CreateEventA(nullptr, TRUE, FALSE, evName);
+            if (hev) { SetEvent(hev); CloseHandle(hev); }
+        }
         g_hSettings = CreateThread(nullptr, 0, SettingsThread, nullptr, 0, nullptr);
         g_hWorker   = CreateThread(nullptr, 0, Worker, nullptr, 0, &g_tidWorker);
     } else if (reason == DLL_PROCESS_DETACH) {

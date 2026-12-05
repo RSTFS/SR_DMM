@@ -266,7 +266,8 @@ static_assert(dmgen::OFF_PC_BATTLEPROPERTIES__MAXLIFE == dm::off::BAT_MAX_LIFE, 
 // 改功能表时手滑把默认值写到范围外，编不过，比运行时被限幅悄悄改掉更容易发现。
 #define DMM_RANGE_CHECK(id, grp, name, unit, desc, slot, off, kind, lo, hi, def) \
     static_assert((lo) <= (def) && (def) <= (hi), #id " 的默认值不在 [lo,hi] 内"); \
-    static_assert((kind) == 0 || (kind) == 1, #id " 的类型只能是 0(绝对值)/1(百分比)"); \
+    static_assert((kind) == 0 || (kind) == 1 || (kind) == 2 || (kind) == 3, \
+                  #id " 的类型只能是 0(绝对值)/1(百分比)/2(明文绝对值)/3(明文百分比)"); \
 DMM_FEATURES(DMM_RANGE_CHECK)
 #undef DMM_RANGE_CHECK
 

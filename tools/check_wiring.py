@@ -1,4 +1,4 @@
-# tools/check_wiring.py —— GUI/DLL 命令接线自检（构建期）
+﻿# tools/check_wiring.py —— GUI/DLL 命令接线自检（构建期）
 import io, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

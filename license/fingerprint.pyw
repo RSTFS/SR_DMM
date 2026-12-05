@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """设备指纹工具：优先调用 Fingerprint.exe；缺失时用纯 Python 复算（算法一致）"""
 import ctypes, hashlib, os, struct, subprocess, sys, tkinter as tk

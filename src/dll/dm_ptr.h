@@ -19,7 +19,9 @@ bool  SetFog(float v);
 bool  SetLife(float v);
 
 DWORD Inst();
-DWORD pc_slot();   // 当前 PlayerController 类槽位（0 = 未找到）
+DWORD pc_slot();
+void  set_pc_slot(DWORD slot);
+bool  FindSlotByValue(DWORD value, DWORD* outSlot);   // 在可写数据段按值扫类槽位   // 当前 PlayerController 类槽位（0 = 未找到）
 void  ForceInst(DWORD obj);
 DWORD ga_class();
 void  set_class(DWORD klass);   // 外部绑定实例（0 = 清空）

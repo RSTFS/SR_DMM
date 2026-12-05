@@ -30,7 +30,8 @@
 static wchar_t g_exeOverride[MAX_PATH] = { 0 };
 static bool    g_dllOk = false;
 static char    g_dbgClass[64] = { 0 };
-static bool    g_uiOn[256] = { false };   // 实用功能开关（按 id 存）
+static bool    g_uiOn[256] = { false };
+static DWORD   g_restoreUntil = 0;   // 一键还原：on[107] 保持置位 800ms   // 实用功能开关（按 id 存）
 
 
 // 每项的验证提示：预期日志 + 预期现象
@@ -803,6 +804,7 @@ static void DrawUI() {
     if (g_shm) {
         for (int id = 0; id < DMM_MAX_ID; ++id) g_shm->cmd.on[id] = g_uiOn[id] ? 1 : 0;
         for (int i = 0; i < FEAT_N; ++i) g_shm->cmd.on[g_feat[i].id] = g_on[i] ? 1 : 0;
+        g_shm->cmd.on[107] = (GetTickCount() < g_restoreUntil) ? 1 : 0;
     }
     if (g_shm) g_shm->cmd.writeMode = g_writeMode;
     if (g_shm) g_shm->cmd.on[200] = g_speedProbe;
@@ -981,16 +983,18 @@ static void DrawUI() {
                 struct SwRow { const char* label; const char* tip; int id; };
                 static const SwRow rows[] = {
                     { "地图透视",     "小地图显示敌人：四条路线同时尝试", 100 },
-                    { "完美开锁",     "QTE 转盘结果强制为完美", 101 },
+                    { "屏蔽出锁",     "QTE 转盘不触发（不等于完美）", 101 },
                     { "交互最短时间", "把交互耗时压到游戏允许的最短时间", 102 },
                     { "交互 ×1.25",   "原始耗时 ÷ 1.25（不低于最短时间）", 103 },
                     { "购物无消耗",   "截断 PlayerController.SubCoin", 104 },
+                    { "武器射速",     "自动探测 LevelProperties.m_AttackInterval，射速 ×2", 106 },
                 };
                 if (ImGui::BeginTable("##sw", 3, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_PadOuterX)) {
                     ImGui::TableSetupColumn("c0", ImGuiTableColumnFlags_WidthFixed, 200);
                     ImGui::TableSetupColumn("c1", ImGuiTableColumnFlags_WidthFixed, 320);
                     ImGui::TableSetupColumn("c2", ImGuiTableColumnFlags_WidthFixed, 30);
-                    for (int r = 0; r < 5; ++r) {
+                    const int swN = (int)(sizeof(rows) / sizeof(rows[0]));
+                    for (int r = 0; r < swN; ++r) {
                         ImGui::TableNextRow();
                         ImGui::TableNextColumn();
                         bool v = g_uiOn[rows[r].id];
@@ -1016,7 +1020,7 @@ static void DrawUI() {
             }
 
             static const struct { const char* title; int n; int ids[8]; } kSect[] = {
-                { "人物", 6, { F_MOVE_FAST, F_SUPER_JUMP, F_JUMP_INTERVAL, F_SPEED_UP, F_DYING_MOVE, F_SLOW_RESIST } },
+                { "人物", 5, { F_MOVE_FAST, F_SUPER_JUMP, F_JUMP_INTERVAL, F_SPEED_UP, F_DYING_MOVE } },
                 { "对战", 2, { F_REBORN_SPEED, F_STORE_CD } },
             };
             const int kSectN = (int)(sizeof(kSect) / sizeof(kSect[0]));
@@ -1051,6 +1055,9 @@ static void DrawUI() {
             if (ImGui::Button("打开运行目录", ImVec2(130, 28)))
                 ShellExecuteA(nullptr, "open", RunDir(), nullptr, nullptr, SW_SHOWNORMAL);
             ImGui::SameLine(0, 10);
+            if (ImGui::Button("一键还原全部写入", ImVec2(170, 30))) g_restoreUntil = GetTickCount() + 800;
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("把被我们改过的字段恢复为原值");
+            ImGui::SameLine(0, 12);
             if (ImGui::Button("重置全部开关", ImVec2(130, 28))) {
                 for (int i = 0; i < FEAT_N; ++i) { g_on[i] = false; PushFeature(i); }
                 SaveConfig(); Toast2(L"已重置");
@@ -1061,11 +1068,57 @@ static void DrawUI() {
 
 
             ImGui::Spacing();
+            {
+                bool low = (g_writeMode == 0);
+                if (ImGui::Checkbox("\u4f4e\u4fe1\u53f7\u6a21\u5f0f\uff08\u4ec5\u5728\u88ab\u6539\u56de\u65f6\u5199\uff09", &low)) {
+                    g_writeMode = low ? 0 : 1; SaveConfig();
+                }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("\u5f00\uff1a\u6bcf\u5e27\u53ea\u8bfb\u4e0d\u5199\uff0c\u53d1\u73b0\u88ab\u6539\u56de\u624d\u8865\u5199\uff08\u5199\u5165\u6b21\u6570\u5927\u5e45\u4e0b\u964d\uff09\n\u5173\uff1a\u6bcf\u5e27\u5f3a\u5199\uff08\u6548\u679c\u6700\u5f3a\uff0c\u4fe1\u53f7\u6700\u5927\uff09");
+                ImGui::SameLine(0, 12);
+                ImGui::TextDisabled("\u5f53\u524d\uff1a%s", (g_writeMode == 0) ? "\u4ec5\u504f\u79bb\u65f6\u5199" : "\u6bcf\u5e27\u5f3a\u5199");
+            }
+            ImGui::Spacing();
+
             ImGui::TextColored(secC, "关于"); ImGui::Separator();
             ImGui::TextDisabled("SR_DMM   构建 %s %s", __DATE__, __TIME__);
             ImGui::TextDisabled("授权 %s   到期 %s", lic::Tier(), lic::Expiry()[0] ? lic::Expiry() : "-");
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("实验")) {
+            const ImVec4 secE(0.345f, 0.651f, 1.0f, 1.0f);
+            ImGui::Spacing();
+            ImGui::TextColored(secE, "指针层 hook"); ImGui::Separator();
+            ImGui::TextDisabled("改 MethodInfo / vtable 里的函数指针，不碰被锁死的代码段。");
+            ImGui::Spacing();
+            {
+                bool qp = g_uiOn[112];
+                if (ImGui::Checkbox("完美出锁（指针层）", &qp)) { g_uiOn[112] = qp; SaveConfig(); }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("强制 QTE 结果为 Perfect");
+                ImGui::SameLine(0, 20);
+                ImGui::TextDisabled("日志 D053b / D053c / D053d");
+            }
+            ImGui::Spacing();
+            ImGui::TextColored(secE, "诊断"); ImGui::Separator();
+            {
+                bool mi = g_uiOn[109];
+                if (ImGui::Checkbox("MethodInfo 探针", &mi)) { g_uiOn[109] = mi; SaveConfig(); }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("输出 MethodInfo 页属性与前几个指针");
+                ImGui::SameLine(0, 20);
+                ImGui::TextDisabled("日志 D053a");
+            }
+            {
+                bool mp = g_uiOn[113];
+                if (ImGui::Checkbox("模块可写性探测", &mp)) { g_uiOn[113] = mp; SaveConfig(); }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("打印各模块 .text 的页属性");
+                ImGui::SameLine(0, 20);
+                ImGui::TextDisabled("日志 D054a");
+            }
+            ImGui::Spacing();
+            ImGui::TextDisabled("已知：GameAssembly 代码段为 MEM_MAPPED + SEC_NO_CHANGE，无法改字节；");
+            ImGui::TextDisabled("其它模块（UnityPlayer/d3d/dxgi/ws2_32）为 MEM_IMAGE，可改。");
+            ImGui::EndTabItem();
+        }
+
         if (ImGui::BeginTabItem("调试")) {
             const ImVec4 secC2(0.345f, 0.651f, 1.0f, 1.0f);
             ImGui::Spacing();
@@ -1270,6 +1323,14 @@ static void DrawUI() {
             }
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("在主线程执行写入，避免跨线程竞态\n若关游戏卡死，可先关掉此项对比");
+
+            {
+                bool low = (g_writeMode == 0);
+                if (ImGui::Checkbox("\u4f4e\u4fe1\u53f7\u6a21\u5f0f\uff08\u4ec5\u88ab\u6539\u56de\u65f6\u8865\u5199\uff09", &low)) { g_writeMode = low ? 0 : 1; SaveConfig(); }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("\u5f00\uff1a\u6bcf\u5e27\u53ea\u8bfb\uff0c\u88ab\u6539\u56de\u624d\u8865\u5199\uff1b\u5173\uff1a\u6bcf\u5e27\u5f3a\u5199");
+                ImGui::SameLine(0, 12);
+                ImGui::TextDisabled("\u5f53\u524d\uff1a%s", (g_writeMode == 0) ? "\u4ec5\u504f\u79bb\u65f6" : "\u6bcf\u5e27\u5f3a\u5199");
+            }
 
             bool wt = g_writeTrace != 0;
             if (ImGui::Checkbox("记录写入前后值（调试）", &wt)) {

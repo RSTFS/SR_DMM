@@ -1,0 +1,9 @@
+RVA,复用声明数,典型方法,来源
+0x5106E0,6262,.ctor 空实现桩,证据包 §B.3
+0x517890,1840,CheckField..ctor 等无参构造桩,证据包 §B.3
+0x5106F0,1597,通用桩,证据包 §B.3
+0x525680,1389,通用桩,证据包 §B.3
+0x51DB50,999,通用桩,证据包 §B.3
+0x510860,648,return false 默认 bool getter,证据包 §B.3
+0x510850,472,CSEvent.get_IsReliable,本次 dump.cs 实测
+0x2D66840,260,LMNEvent_Rsp* 共享桩,本次 dump.cs 实测

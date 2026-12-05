@@ -1,4 +1,4 @@
-// dm_ldis.cpp - 精简 x86 指令长度解码（用于安全 detour 复制完整指令）
+﻿// dm_ldis.cpp - 精简 x86 指令长度解码（用于安全 detour 复制完整指令）
 #include <windows.h>
 
 static const unsigned char g_1[256] = {

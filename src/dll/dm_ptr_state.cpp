@@ -27,6 +27,7 @@ static DWORD g_offMask = 0;
 DWORD Inst()    { return g_inst; }
 DWORD pc_slot() { return g_pcSlot; }
 void  ForceInst(DWORD obj) { g_inst = obj; }
+void  set_pc_slot(DWORD slot) { g_pcSlot = slot; }
 DWORD ga_class() { extern DWORD g_pcKlass; return g_pcKlass; }
 void  set_class(DWORD klass) { extern DWORD g_pcKlass; g_pcKlass = klass; }
 DWORD Base()    { return g_base; }

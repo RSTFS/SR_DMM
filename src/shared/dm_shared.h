@@ -70,8 +70,6 @@
       PC_OFF_BATTLE, 0x2C, 3, 100, 800, 200) \
     X(F_STORE_CD,      "对战", "商店冷却", "%", "BattleProperties.ingameStoreColdDownSpeedUp 明文 float", \
       PC_OFF_BATTLE, 0x30, 3, 1, 100, 100) \
-    X(F_SLOW_RESIST, "人物", "减速抗性", "%", "MovementProperties.speedDownFactor；仅在减速状态生效",\
-      PC_OFF_MOVE, DMM_MOV_SPEED_DOWN, 1, 1, 1000, 200) \
     X(F_VEL_SMOOTH, "人物", "速度平滑", "s", "PhysicsVelocityCaculator.m_Interval 位置插值间隔",\
       PC_OFF_VEL, DMM_VEL_INTERVAL, 2, 0.01, 0.5, 0.05)
 

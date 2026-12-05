@@ -15,6 +15,23 @@ void* ObjectNew(void* klass);
 // 按类名取已存在的组件实例（主线程）
 void* FindObjectOfType(const char* className);
 void* FindObjectsOfType(const char* className);   // 全部实例数组
+void* FindObjectsOfTypeAll(const char* className);  // 含未激活对象
+void* FindGameObject(const char* name);                  // GameObject.Find（第三条枚举路径）
+void* GetComponentByName(void* go, const char* className);
+// 构造托管对象（审查 R-13：IL2CPP 要求 String/Type 是托管对象，不是 C 指针）
+void* NewManagedString(const char* utf8);   // il2cpp_string_new
+void* ManagedTypeOf(void* klass);           // il2cpp_class_get_type
+// 直接拿 MethodInfo 并把 methodPointer 换成我们的函数
+// 不碰代码段，只改 il2cpp 元数据（可写堆）
+void* HookMethodPointer(const char* cls, const char* method, int argc, void* newFn, void** orig);
+// 诊断：列出 MethodInfo 前几个指针与页属性
+void  DumpMethodInfo(const char* cls, const char* method, int argc);
+// 扫 MethodInfo 前 0x20 字节，把指向代码段的指针换成 newFn（兼容 methodPointer / virtualMethodPointer）
+void* HookMethodAnyPointer(const char* cls, const char* method, int argc, void* newFn, void** orig);
+int   CountHookSlots();     // 已替换的指针总数
+int   RestoreHookSlots();   // 全量还原（按登记簿）
+// 对象级 vtable 替换：把 obj 的虚表复制一份，改第 slot 项
+bool  HookVirtualSlot(void* obj, int slot, void* newFn, void** orig);
 int   ScanClassesByKeyword(const char* kw, char* out, int cap);
 int   DumpInstanceFields(void* klass, char* out, int cap);
 bool  StaticGet(void* field, void* out);   // 读静态字段

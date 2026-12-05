@@ -1,0 +1,16 @@
+类别,数量,方向,证据位置
+Cmd*,91,客户端→服务端,证据包 §B.2
+Rpc*/RPC*,96,服务端→客户端,证据包 §B.2
+LMNEvent_RPC*,243,服务端→客户端,证据包 §B.2
+HttpRequest*,920,客户端→服务端,证据包 §B.2
+HttpResponse*,754,服务端→客户端,证据包 §B.2
+GameMessages 命名空间,912,双向 DTO,证据包 §B
+RPCModule.LMN.Events,244,服务端→客户端,dump分析报告.md §三
+PBGen.LMNA,253,双向 protobuf,dump分析报告.md §三
+LogicFlow.Logic,822,本地编排,dump分析报告.md §三
+伤害相关 Cmd,0,—,本次 dump.cs 实测（91 个 Cmd 无伤害入口）
+伤害 RPC 变体,15,服务端→客户端,证据包 §D.2
+IsForbidClientSend override,15,客户端类覆盖,本次 dump.cs 实测（各自独立 RVA）
+MessageID 特性实例,1098,—,本次 dump.cs 实测
+CSEventID 特性实例,538 (479 False / 59 True),—,证据包 §B.2/§E.1
+CheckField 特性实例,1,—,证据包 §E.3

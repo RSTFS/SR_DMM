@@ -1,5 +1,6 @@
 ﻿// dm_il2cpp.cpp - il2cpp 运行时 API 封装（用于"调方法"而非"写字段"）
 #include "dm_il2cpp.h"
+#include "dm_patch.h"
 #include "../core/dm_diag.h"
 #include <stdio.h>
 #include <string.h>
@@ -119,7 +120,7 @@ bool Ready() { return p_cfn && p_methods && p_invoke && g_ok >= 8; }
 
 static const char* kNsFallback[] = { "", "UnityEngine", "System", "System.Collections.Generic" };
 
-void* FindClass(const char* ns, const char* name) {
+static void* FindClassRaw(const char* ns, const char* name) {
     if (!p_domain || !p_asm || !p_img || !p_cfn) return nullptr;
     size_t n = 0;
     const void* asms = p_asm(p_domain(), &n);
@@ -368,6 +369,259 @@ namespace il2 {
 // 取某类名的全部实例（UnityEngine.Object.FindObjectsOfType）
 // 返回数组指针（Array: +0xC 长度, +0x10 元素起始）
 // 确保当前线程已 attach 到 il2cpp（GC 悬挂线程时需要）
+// 枚举"全部"对象（含未激活）：优先 UnityEngine.Resources.FindObjectsOfTypeAll(Type)，
+// 失败再退回 Object.FindObjectsOfType。解决未激活对象枚举不到的问题。
+// 类指针缓存（借鉴 IL2CPP_Resolver 的 SystemTypeCache）：避免重复解析与日志刷屏
+struct ClsCacheE { char key[96]; void* k; };
+static ClsCacheE g_clsCache[512];
+static int g_clsCacheN = 0;
+
+static void* ClassCacheGet(const char* ns, const char* name) {
+    char key[96];
+    _snprintf_s(key, sizeof(key), _TRUNCATE, "%s::%s", ns ? ns : "", name ? name : "");
+    for (int i = 0; i < g_clsCacheN; ++i)
+        if (strcmp(g_clsCache[i].key, key) == 0) return g_clsCache[i].k;
+    return (void*)-1;   // 未命中
+}
+static void ClassCachePut(const char* ns, const char* name, void* k) {
+    if (g_clsCacheN >= 512) return;
+    _snprintf_s(g_clsCache[g_clsCacheN].key, sizeof(g_clsCache[g_clsCacheN].key), _TRUNCATE,
+                "%s::%s", ns ? ns : "", name ? name : "");
+    g_clsCache[g_clsCacheN].k = k;
+    ++g_clsCacheN;
+}
+void ClassCacheClear() { g_clsCacheN = 0; }
+
+void* FindClass(const char* ns, const char* name) {
+    if (!name) return nullptr;
+    void* c = ClassCacheGet(ns, name);
+    if (c != (void*)-1) return c;
+    void* k = FindClassRaw(ns, name);
+    if (k) ClassCachePut(ns, name, k);
+    return k;
+}
+
+
+// 按名字找 GameObject（借鉴 IL2CPP_Resolver）：对未激活对象也有效，
+// 作为 FindObjectsOfType / Resources.FindObjectsOfTypeAll 之外的第三条枚举路径。
+// ---- MethodInfo.methodPointer 替换（绕过代码段保护的正统做法）----
+// il2cpp 的 MethodInfo 在运行期堆里分配（可写），把它的 methodPointer 指向我们的函数，
+// 等价于"改代码"，但不触碰被 SEC_NO_CHANGE 锁死的代码页。
+// 判断某地址是否落在 GameAssembly 模块内
+static bool InGameAssembly(DWORD addr) {
+    HMODULE ga = GetModuleHandleA("GameAssembly.dll");
+    if (!ga) return false;
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)ga;
+    IMAGE_NT_HEADERS32* nt = (IMAGE_NT_HEADERS32*)((BYTE*)ga + dos->e_lfanew);
+    DWORD base = (DWORD)ga, end = base + nt->OptionalHeader.SizeOfImage;
+    return addr >= base && addr < end;
+}
+
+// \u5ba1\u67e5 R-01\uff1a\u4e00\u4e2a MethodInfo \u53ef\u80fd\u6709\u591a\u4e2a\u6307\u5411\u4ee3\u7801\u6bb5\u7684\u6307\u9488\uff08methodPointer + virtualMethodPointer\uff09\u3002
+// \u5fc5\u987b\u5168\u91cf\u767b\u8bb0\uff0c\u5426\u5219\u8fd8\u539f\u4e0d\u5b8c\u6574\u3002
+struct HookSlotRec { DWORD slot; DWORD orig; };
+static HookSlotRec g_slots[128];
+static int g_slotN = 0;
+
+int CountHookSlots() { return g_slotN; }
+
+int RestoreHookSlots() {
+    int ok = 0;
+    for (int i = 0; i < g_slotN; ++i) {
+        DWORD o1 = 0;
+        if (!patch::ProtectMemEx((void*)g_slots[i].slot, 4, PAGE_READWRITE, &o1)) continue;
+        __try { *(DWORD*)g_slots[i].slot = g_slots[i].orig; ++ok; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        FlushInstructionCache(GetCurrentProcess(), (void*)g_slots[i].slot, 4);
+    }
+    diag::DLOGI("D058", "hook \u69fd\u4f4d\u8fd8\u539f %d/%d", ok, g_slotN);
+    g_slotN = 0;
+    return ok;
+}
+
+void* HookMethodAnyPointer(const char* cls, const char* method, int argc, void* newFn, void** orig) {
+    EnsureAttached();
+    void* k = FindClass("", cls); if (!k) k = FindClass("UnityEngine", cls);
+    if (!k) { diag::DLOGE("D053b", "\u627e\u4e0d\u5230\u7c7b %s", cls); return nullptr; }
+    void* m = FindMethod(k, method, argc);
+    if (!m) { diag::DLOGE("D053b", "\u627e\u4e0d\u5230\u65b9\u6cd5 %s.%s/%d", cls, method, argc); return nullptr; }
+
+    DWORD oldProt = 0;
+    if (!patch::ProtectMemEx(m, 0x20, PAGE_READWRITE, &oldProt)) {
+        diag::DLOGE("D053b", "ProtectMem \u5931\u8d25 %s.%s", cls, method);
+        return nullptr;
+    }
+    int replaced = 0;
+    void* firstSlot = nullptr;
+    for (int off = 0; off < 0x20; off += 4) {
+        DWORD v = 0;
+        __try { v = *(DWORD*)((BYTE*)m + off); } __except (EXCEPTION_EXECUTE_HANDLER) { break; }
+        if (!InGameAssembly(v)) continue;
+        if (v == (DWORD)newFn) continue;
+        __try { *(DWORD*)((BYTE*)m + off) = (DWORD)newFn; } __except (EXCEPTION_EXECUTE_HANDLER) { continue; }
+        if (orig && !firstSlot) *orig = (void*)v;
+        if (!firstSlot) firstSlot = (BYTE*)m + off;
+        if (g_slotN < 128) { g_slots[g_slotN].slot = (DWORD)((BYTE*)m + off); g_slots[g_slotN].orig = v; ++g_slotN; }
+        ++replaced;
+        FlushInstructionCache(GetCurrentProcess(), (BYTE*)m + off, 4);
+        diag::DLOGI("D053b", "tihuan %s.%s/%d offset+0x%X %08X -> %08X",
+                    cls, method, argc, off, v, (unsigned)newFn);
+    }
+    if (replaced) {
+        diag::DLOGI("D053b", "%s.%s replaced %d pointers", cls, method, replaced);
+        return firstSlot;
+    }
+    diag::DLOGE("D053b", "%s.%s/%d 前 0x20 字节内\u672a\u627e\u5230\u4ee3\u7801\u6bb5\u6307\u9488", cls, method, argc);
+    return nullptr;
+}
+
+// 对象级 vtable 替换：复制原 vtable 到可写页，改一项，再把对象的 vtable 指针指过去
+bool HookVirtualSlot(void* obj, int slot, void* newFn, void** orig) {
+    // 重要：il2cpp 对象的 obj[0] 是 Il2CppClass*（类指针），
+    // 不是 Mono 那种"每对象 vtable 指针"。直接写 obj[0] 会破坏类指针→崩溃。
+    // 因此本函数不再做"对象级 vtable 替换"，改为只读取并告知调用方。
+    if (!obj) return false;
+    DWORD klass = 0;
+    __try { klass = *(DWORD*)obj; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    diag::DLOGE("D053b", "HookVirtualSlot \u5df2\u505c\u7528（il2cpp obj[0]\u662f\u7c7b\u6307\u9488\uff09obj=%08X klass=%08X",
+                (unsigned)obj, (unsigned)klass);
+    (void)slot; (void)newFn; (void)orig;
+    return false;
+}
+
+void DumpMethodInfo(const char* cls, const char* method, int argc) {
+    EnsureAttached();
+    void* k = FindClass("", cls); if (!k) k = FindClass("UnityEngine", cls);
+    if (!k) { diag::DLOGE("D053a", "\u627e\u4e0d\u5230\u7c7b %s", cls); return; }
+    void* m = FindMethod(k, method, argc);
+    if (!m) { diag::DLOGE("D053a", "\u627e\u4e0d\u5230\u65b9\u6cd5 %s.%s/%d", cls, method, argc); return; }
+    MEMORY_BASIC_INFORMATION mbi; ZeroMemory(&mbi, sizeof(mbi));
+    VirtualQuery(m, &mbi, sizeof(mbi));
+    DWORD p0 = 0, p1 = 0, p2 = 0;
+    __try { p0 = *(DWORD*)m; p1 = *(DWORD*)((BYTE*)m + 4); p2 = *(DWORD*)((BYTE*)m + 8); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    diag::DLOGI("D053a", "%s.%s/%d MethodInfo=%08X state=0x%X prot=0x%X type=0x%X [0]=%08X [4]=%08X [8]=%08X",
+                cls, method, argc, (unsigned)m, (unsigned)mbi.State, (unsigned)mbi.Protect, (unsigned)mbi.Type, p0, p1, p2);
+}
+
+void* HookMethodPointer(const char* cls, const char* method, int argc, void* newFn, void** orig) {
+    EnsureAttached();
+    void* k = FindClass("", cls); if (!k) k = FindClass("UnityEngine", cls);
+    if (!k) return nullptr;
+    void* m = FindMethod(k, method, argc);
+    if (!m) return nullptr;
+
+    MEMORY_BASIC_INFORMATION mbi; ZeroMemory(&mbi, sizeof(mbi));
+    VirtualQuery(m, &mbi, sizeof(mbi));
+    if (mbi.Protect == PAGE_READONLY) {
+        DWORD o1 = 0;
+        if (!patch::ProtectMemEx(m, 8, PAGE_READWRITE, &o1)) {
+            diag::DLOGE("D053a", "ProtectMem \u5931\u8d25 prot=0x%X", (unsigned)mbi.Protect);
+            return nullptr;
+        }
+    }
+    DWORD old = 0;
+    __try { old = *(DWORD*)m; } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+    __try { *(void**)m = newFn; } __except (EXCEPTION_EXECUTE_HANDLER) { diag::DLOGE("D053a", "\u5199 methodPointer AV"); return nullptr; }
+    FlushInstructionCache(GetCurrentProcess(), m, 4);
+    if (orig) *orig = (void*)old;
+    diag::DLOGI("D053a", "\u5df2\u66ff\u6362 %s.%s methodPointer %08X -> %08X (prot=0x%X)",
+                cls, method, old, (unsigned)newFn, (unsigned)mbi.Protect);
+    return m;
+}
+
+// ---- \u6258\u7ba1\u5bf9\u8c61\u6784\u9020\uff08\u5ba1\u67e5 R-13\uff09----
+// IL2CPP \u7684 GameObject.Find / GetComponent \u53c2\u6570\u662f\u6258\u7ba1 String / Type \u5bf9\u8c61\uff0c
+// \u4e0d\u662f C \u5b57\u7b26\u4e32\u6307\u9488\u4e5f\u4e0d\u662f Il2CppClass* \u3002\u4f20\u9519\u4f1a\u8ba9\u67e5\u627e\u6052\u4e3a\u7a7a\u3002
+typedef void* (__stdcall *fn_string_new)(const char*);
+typedef void* (__stdcall *fn_class_get_type)(void*);
+static fn_string_new   p_strNew  = nullptr;
+static fn_class_get_type p_classType = nullptr;
+
+static void InitManagedHelpers() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+#if defined(_WIN32)
+    // GameAssembly.dll \u672a\u5bfc\u51fa\uff0c\u6539\u4ece\u5df2\u77e5 il2cpp API \u8868\u53d6\u5730\u5740\uff1a
+    // \u7528 il2cpp_domain_get \u540c\u6a21\u5757\u5185\u641c\u7d22\u7279\u5f81\u7801\u4ee3\u4ef7\u9ad8\uff0c\u8fd9\u91cc\u4f18\u5148\u7528\u52a8\u6001\u5bfc\u51fa\u540d\u3002
+#endif
+    HMODULE ga = GetModuleHandleA("GameAssembly.dll");
+    if (ga) {
+        if (!p_strNew)   p_strNew   = (fn_string_new)GetProcAddress(ga, "il2cpp_string_new");
+        if (!p_classType) p_classType = (fn_class_get_type)GetProcAddress(ga, "il2cpp_class_get_type");
+    }
+}
+
+void* NewManagedString(const char* utf8) {
+    InitManagedHelpers();
+    if (!utf8) return nullptr;
+    if (p_strNew) {
+        __try { return p_strNew(utf8); } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+    }
+    return nullptr;
+}
+
+void* ManagedTypeOf(void* klass) {
+    InitManagedHelpers();
+    if (!klass) return nullptr;
+    if (p_classType) {
+        __try { return p_classType(klass); } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+    }
+    return nullptr;
+}
+
+void* FindGameObject(const char* name) {
+    EnsureAttached();
+    if (!Ready() && !Init()) return nullptr;
+    void* goCls = FindClass("UnityEngine", "GameObject");
+    if (!goCls) return nullptr;
+    void* m = FindMethod(goCls, "Find", 1);
+    if (!m) return nullptr;
+    void* nm = NewManagedString(name);          // 必须是托管 String
+    if (!nm) { diag::DLOGE("D057a", "il2cpp_string_new \u4e0d\u53ef\u7528\uff0cFind \u9000\u5316"); return nullptr; }
+    void* params[1] = { nm };
+    char err[64] = { 0 };
+    return Invoke(m, nullptr, params, err, sizeof(err));
+}
+
+// 从 GameObject 上按类名取组件
+void* GetComponentByName(void* go, const char* className) {
+    if (!go || !className) return nullptr;
+    EnsureAttached();
+    void* cls = FindClass("", className);
+    if (!cls) cls = FindClass("UnityEngine", className);
+    if (!cls) return nullptr;
+    void* k = ObjectClass(go);
+    if (!k) return nullptr;
+    void* m = FindMethod(k, "GetComponent", 1);
+    if (!m) m = FindMethod(k, "GetComponentInChildren", 1);
+    if (!m) return nullptr;
+    void* ty = ManagedTypeOf(cls);              // 必须是 Type 对象
+    if (!ty) ty = cls;
+    void* params[1] = { ty };
+    char err[64] = { 0 };
+    return Invoke(m, go, params, err, sizeof(err));
+}
+
+void* FindObjectsOfTypeAll(const char* className) {
+    EnsureAttached();
+    if (!Ready() && !Init()) return nullptr;
+    void* cls = FindClass("", className);
+    if (!cls) cls = FindClass("UnityEngine", className);
+    if (!cls) return nullptr;
+
+    void* res = FindClass("UnityEngine", "Resources");
+    if (res) {
+        void* m = FindMethod(res, "FindObjectsOfTypeAll", 1);
+        if (m) {
+            void* params[1] = { cls };
+            char err[64] = { 0 };
+            void* r = Invoke(m, nullptr, params, err, sizeof(err));
+            if (r) return r;
+        }
+    }
+    return FindObjectsOfType(className);
+}
+
 void* FindObjectsOfType(const char* className) {
     EnsureAttached();
     if (!Ready() && !Init()) return nullptr;

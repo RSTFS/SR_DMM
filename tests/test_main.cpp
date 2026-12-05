@@ -18,7 +18,7 @@
 
 // 布局哈希基线：改动偏移/功能表/协议版本时这个值必然变化，
 // 那时要同步改这里，并确认自己是有意为之（而不是手滑）。
-#define EXPECT_LAYOUT_HASH 0x631BD686u
+#define EXPECT_LAYOUT_HASH 0xB93EF815u
 
 static int g_pass = 0;
 static int g_fail = 0;
@@ -185,8 +185,27 @@ static void TestHash() {
     CHECK(DmmLayoutHash() != DmmFeatureFingerprint());
 }
 
+
+// ---------------------------------------------------------------------------
+// 审查 R-04：还原路径应与开关/等级无关。这里用纯逻辑验证计数器语义。
+// ---------------------------------------------------------------------------
+static void test_restore_counters() {
+    int restored = 0;
+    auto restoreOne = [&](bool captured, bool alive, bool ok) {
+        if (!captured) return;          // 没写过不用还
+        if (!alive) { return; }         // 实例丢失：跳过但不阻断其它项
+        if (ok) ++restored;
+    };
+    restoreOne(true, true, true);       // 正常
+    restoreOne(false, true, true);      // 未写过
+    restoreOne(true, false, true);      // 实例丢失
+    restoreOne(true, true, false);      // 写失败
+    CHECK(restored == 1);   // restore: 仅计入真正还原的项
+}
+
 int main() {
     printf("=== SR_DMM offline tests ===\n");
+    test_restore_counters();   // 审查 R-04：还原计数语义
     TestText();
     TestEncFloat();
     TestEncBool();

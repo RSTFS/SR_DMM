@@ -1,3 +1,5 @@
+> ⚠️ **历史记录**：本文记录当时的模块名与目录结构，部分模块（dm_entry / dm_motion / dm_fieldmap）已被合并或删除，当前装配以 [README](../README.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md) 为准。
+
 # 变更日志
 
 只记"对维护有意义"的节点，不逐条列 bug。

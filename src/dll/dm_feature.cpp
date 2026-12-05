@@ -11,11 +11,43 @@ static void MarkUnimplemented();
 #include "dm_bridge.h"
 #include "dm_ptr.h"
 #include "dm_patch.h"
+#include "hook_engine.h"
+#include "dm_hooktab.h"
+#include "dm_names.h"
 #include "../core/dm_diag.h"
 #include "../core/dm_enc.h"
 #include <stdio.h>
 #include <string.h>
 #include <string.h>
+
+// ---- 写入快照 / 回滚：记录被改地址的原始 4 字节，支持一键还原 ----
+struct SnapE { DWORD addr; DWORD old; bool used; };
+static SnapE g_snap[512];
+static int   g_snapN = 0;
+
+void SnapSave(DWORD addr) {
+    if (!addr) return;
+    for (int i = 0; i < g_snapN; ++i) if (g_snap[i].used && g_snap[i].addr == addr) return;
+    if (g_snapN >= 512) return;
+    DWORD v = 0;
+    __try { v = *(DWORD*)addr; } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
+    g_snap[g_snapN].addr = addr; g_snap[g_snapN].old = v; g_snap[g_snapN].used = true; ++g_snapN;
+}
+
+int SnapRestoreAll() {
+    int ok = 0;
+    for (int i = 0; i < g_snapN; ++i) {
+        if (!g_snap[i].used) continue;
+        __try { *(DWORD*)g_snap[i].addr = g_snap[i].old; ++ok; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        g_snap[i].used = false;
+    }
+    int n = ok; g_snapN = 0;
+    diag::DLOGI("D074", "\u56de\u6eda\u5b8c\u6210\uff1a\u8fd8\u539f %d \u4e2a\u5730\u5740", n);
+    return n;
+}
+
+int SnapCount() { int c = 0; for (int i = 0; i < g_snapN; ++i) if (g_snap[i].used) ++c; return c; }
+
 
 static const char* FName(int id) {
     switch (id) {
@@ -25,7 +57,6 @@ static const char* FName(int id) {
     case F_SPEED_UP: return "\u52a0\u901f\u500d\u7387";
     case F_REBORN_SPEED: return "\u590d\u6d3b\u901f\u5ea6";
     case F_STORE_CD: return "\u5546\u5e97\u51b7\u5374";
-    case F_SLOW_RESIST: return "\u51cf\u901f\u6297\u6027";
     case F_VEL_SMOOTH: return "\u901f\u5ea6\u5e73\u6ed1";
     case F_DYING_MOVE: return "\u5012\u5730\u901f\u5ea6";
     default: return "?";
@@ -127,20 +158,20 @@ static bool ThrottleLog(DWORD key, DWORD ms = 5000) {
 
 // 还原所有已开启的功能（退出/安全模式用）
 void RestoreAllFeatures() {
-    // 退出/安全模式必须还原，不受暂停闸影响
+    // 审查 R-04：还原必须无条件、独立、可审计。
+    //  ① 不依赖当前实例是否仍存在（用写入时登记的字段地址）
+    //  ② 不依赖当前授权等级（开着时才会写，开着就必须能还）
+    //  ③ 单项失败不阻断其它项
     MarkUnimplemented();
+
+    // 第一轮：按字段快照还原（不需要实例）
+    int snapN = SnapRestoreAll();
+    // 第二轮：带基准值的功能（需实例）
     DWORD self = ptrmode::Inst();
-    if (!self || !g_offsetsOk) return;
+    int fieldN = 0;
+    if (self && g_offsetsOk) {
     for (int i = 0; i < FD_N; ++i) {
         const FeatureDesc& d = g_fd[i];
-        if (FeatureMinTier(d.id) > g_tierRank) {
-            static bool tierLogged[F_COUNT] = { false };
-            if (!tierLogged[d.id]) {
-                tierLogged[d.id] = true;
-                diag::DLOGE("D060t", "功能%d 需要更高等级（当前 rank=%d）", d.id, g_tierRank);
-            }
-            continue;
-        }
         if (!g_captured[d.id]) continue;
         if (IsPlain(d.kind)) {
             DWORD sub = ptrmode::ReadPtr(self + d.objSlot);
@@ -150,12 +181,18 @@ void RestoreAllFeatures() {
         }
         g_captured[d.id] = false;
         g_lastWritten[d.id] = 0;
+        ++fieldN;
     }
+    }
+    diag::DLOGI("D075", "还原完成：快照 %d 项，字段 %d 项，实例=%s",
+                snapN, fieldN, self ? "在" : "丢失");
 }
 
 // 读当前值（按表）
 static long g_wrOk[F_COUNT] = { 0 };
 static long g_wrFail[F_COUNT] = { 0 };
+static volatile long g_lastWriteId = -1;
+static volatile long g_lastWriteAddr = 0;
 static long g_rvSample[F_COUNT] = { 0 };
 static long g_rvRevert[F_COUNT] = { 0 };
 static float ReadFeature(const FeatureDesc& d, DWORD pc) { return FeatureRead(d, pc); }
@@ -163,12 +200,41 @@ static float ReadFeature(const FeatureDesc& d, DWORD pc) { return FeatureRead(d,
 static void WriteFeature(const FeatureDesc& d, DWORD pc, float target) {
     if (!g_shm || g_shm->pid == 0) return;
     if (g_readOnly || ptrmode::ReadOnly()) return;
+    // 实例合法性：pc 的第一个字段必须是已解析的 klass，否则是重建/释放后的吗地址
+    {
+        DWORD k = ptrmode::ga_class();
+        if (k) {
+            DWORD objK = 0;
+            __try { objK = *(DWORD*)pc; } __except (EXCEPTION_EXECUTE_HANDLER) { objK = 0; }
+            if (objK != k) {
+                static bool w = false;
+                if (!w) { w = true; diag::DLOGE("D035a", "实例类不匹配（obj[0]=%08X klass=%08X），拒绝写入", objK, k); }
+                return;
+            }
+        }
+    }
     {
         DWORD sub = 0;
         __try { sub = *(DWORD*)(pc + d.objSlot); } __except (EXCEPTION_EXECUTE_HANDLER) { sub = 0; }
         if (!sub) return;   // 子对象下一帧会被重建，不计失败
     }
-    if (FeatureWrite(d, pc, target, true)) ++g_wrOk[d.id]; else ++g_wrFail[d.id];
+    // 值域守卫：超出 [lo,hi] 直接跳过（不钳制、不计失败）
+    {
+        float lo = (float)d.lo, hi = (float)d.hi;
+        if (target < lo || target > hi) {
+            static bool warned[F_COUNT] = { false };
+            if (d.id < F_COUNT && !warned[d.id]) {
+                warned[d.id] = true;
+                diag::DLOGE("D073", "%s(%d) \u76ee\u6807 %.2f \u8d85\u51fa [%.1f,%.1f]\uff0c\u672c\u6b21\u8df3\u8fc7\u5199\u5165", FName(d.id), d.id, target, lo, hi);
+            }
+            return;
+        }
+    }
+    bool wrote = false;
+    __try { wrote = FeatureWrite(d, pc, target, true); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { wrote = false; }
+    if (wrote) { ++g_wrOk[d.id]; g_lastWriteId = d.id; g_lastWriteAddr = (long)(pc + d.objSlot); }
+    else ++g_wrFail[d.id];
 }
 
 static float ComputeValue(const FeatureDesc& d, float base, float want, float last) {
@@ -295,7 +361,14 @@ void ApplyFeatures(const DmmCmd& cmd) {
             DWORD acNow = GetTickCount();
             if (acNow - acLast > 3000) {
                 acLast = acNow;
-                void* acs = il2::FindObjectOfType("AntiCheatingSetting");
+                void* acs = nullptr;
+                {
+                    void* harr = il2::FindObjectsOfTypeAll("nUzAmfTAsSjguEimeGAUZFuVcyoedUIeWJYKisZd");
+                    DWORD hn = 0;
+                    if (harr) { __try { hn = *(DWORD*)((DWORD)harr + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { hn = 0; } }
+                    if (hn) { DWORD h = 0; __try { h = *(DWORD*)((DWORD)harr + 0x10); } __except (EXCEPTION_EXECUTE_HANDLER) { h = 0; } if (h) { __try { acs = *(void**)(h + 0x7C); } __except (EXCEPTION_EXECUTE_HANDLER) { acs = nullptr; } } }
+                }
+                if (!acs) acs = il2::FindObjectOfType("AntiCheatingSetting");
                 if (!acs) { void* a2 = il2::FindObjectsOfType("AntiCheatingSetting"); if (a2) { DWORD n2 = 0; __try { n2 = *(DWORD*)((DWORD)a2 + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { n2 = 0; } if (n2) { __try { acs = *(void**)((DWORD)a2 + 0x10); } __except (EXCEPTION_EXECUTE_HANDLER) { acs = nullptr; } } } }
                 if (acs) {
                     g_shm->cmd.antiCheatValid = 1;
@@ -385,8 +458,15 @@ void ApplyFeatures(const DmmCmd& cmd) {
         }
         if (v < 0.0f) continue;
         float preRaw = ReadFeature(d, self);
-        bool needWrite = true;
-        if (g_shm && g_shm->cmd.writeMode == 1 && g_lastWritten[d.id] == v) needWrite = false;
+        // 写入策略：0=仅在偏离时写（低信号） 1=每帧强写
+        int  mode = (g_shm && g_shm->cmd.writeMode == 1) ? 1 : 0;
+        bool needWrite;
+        if (mode == 1) {
+            needWrite = true;
+        } else {
+            float tol = (v > 1.0f) ? v * 0.02f : 0.02f;
+            needWrite = (preRaw > v + tol) || (preRaw < v - tol);
+        }
         if (needWrite) { for (int t = 0; t < tn; ++t) WriteFeature(d, targets[t], v); }
         // 写入成败统计（每 5 秒一次，失败才报，避免刷屏）
         {
@@ -426,10 +506,8 @@ void ApplyFeatures(const DmmCmd& cmd) {
         if (diff > tol) {
             if (++g_failCount[d.id] >= 10) {
                 BridgeLog("WARN 功能 %d 读回不一致（已尝试 %d 次，继续尝试）", d.id, g_failCount[d.id]);
-                diag::DLOGE("D073", "功能 %d 写入校验失败 %d 次，禁用", d.id, g_failCount[d.id]);
-                g_captured[d.id] = false;
+                diag::DLOGE("D073", "\u529f\u80fd(%%d) \u8bfb\u56de\u4e0d\u4e00\u81f4%%d \u6b21\uff08\u4e0d\u7981\u7528\uff0c\u7ee7\u7eed\u5c1d\u8bd5\uff09", d.id, g_failCount[d.id]);
                 g_failCount[d.id] = 0;
-                if (g_shm) g_shm->cmd.on[d.id] = 0;
             }
         } else {
             g_failCount[d.id] = 0;
@@ -607,17 +685,11 @@ static DWORD g_sweepInst = 0;
 // ---------------------------------------------------------------------------
 namespace {
 
-struct UiFeat { int id; DWORD slot; DWORD off; int mode; float factor; float abs; DWORD srcOff; };
 
-static const UiFeat kUiFeat[] = {
-    { 103, PC_OFF_VIEW,   0x10, 1, 0.0f, 60.0f, 0 },   // 滑轮视野：fogViewDistance
-    { 111, PC_OFF_BATTLE, 0x30, 1, 0.0f, 10.0f, 0 },   // 道具无冷却：ingameStoreColdDownSpeedUp
-    { 130, PC_OFF_MOVE,   0x10, 0, 2.0f, 0.0f,  0 },   // 移动加速：speedUpFactor ×2
-    { 131, PC_OFF_MOVE,   0x28, 1, 0.0f, 12.0f, 0 },   // 超级跳跃：jumpVelocity
-    { 133, PC_OFF_MOVE,   0x20, 0, 3.0f, 0.0f,  0 },   // 快速转向：rotationFactor ×3
-    { 114, PC_OFF_BATTLE, 0x20, 0, 2.0f, 0.0f,  0 },   // 道具范围增大：radius ×2
-    { 140, PC_OFF_TALENT, 0x08, 1, 0.0f, 6.0f,  0 },   // 开物加速：doorSpeedUp
-};
+// 审查 R-12：这里的 id 不得与界面开关重复。
+// 界面已占用：100 地图透视 / 101 屏蔽出锁 / 102 最短时间 /
+//            103 交互×1.25 / 104 购物无消耗 / 106 武器射速。
+// 因此这些无入口的实验条目移到 120+ 区段，并保留"无 UI 就不会被触发"的前提。
 
 bool  g_uiBase[256];
 float g_uiBaseVal[256];
@@ -709,8 +781,25 @@ static void ApplyPerfectLock(bool on) {
     if (s_on) return;
     DWORD qteOff = QteFieldOffset();
     if (!qteOff) { diag::DLOGE("D040a", "UsableObject 未找到 QTE 字段"); return; }
-    void* arr = il2::FindObjectsOfType("UsableObject");
-    if (!arr) return;
+    void* arr = il2::FindObjectsOfTypeAll("UsableObject");
+    if (!arr) {
+        // 第三条路径：GameObject.Find（借鉴 IL2CPP_Resolver）
+        static const char* kNames[] = { "UsableObject", "Door", "Box", "Vault", "Lock" };
+        int got = 0;
+        for (int i = 0; i < 5; ++i) {
+            void* go = il2::FindGameObject(kNames[i]);
+            if (!go) continue;
+            DWORD o = (DWORD)il2::GetComponentByName(go, "UsableObject");
+            if (!o) continue;
+            DWORD qte = ptrmode::ReadPtr(o + 0x64);
+            if (!qte) continue;
+            SnapSave(qte + 0x08);
+            ptrmode::WriteFieldAuto(qte + 0x08, 0.0f);
+            ++got;
+        }
+        if (got && ThrottleLog(537)) diag::DLOGI("D048e", "\u5c4f\u853d\u51fa\u9501(GameObject.Find)\uff1a%d \u4e2a", got);
+        return;
+    }
     DWORD len = 0;
     __try { len = *(DWORD*)((DWORD)arr + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
     if (len > 128) len = 128;
@@ -748,7 +837,7 @@ static void ApplyDisableQTE(bool on) {
     }
     if (!qteOff) { if (ThrottleLog(392)) diag::DLOGE("D039", "UsableObject 未找到 QTEProperties 字段"); return; }
 
-    void* arr = il2::FindObjectsOfType("UsableObject");
+    void* arr = il2::FindObjectsOfTypeAll("UsableObject");
     if (!arr) { if (ThrottleLog(393)) diag::DLOGE("D039", "UsableObject 无实例"); return; }
     DWORD len = 0;
     __try { len = *(DWORD*)((DWORD)arr + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
@@ -774,7 +863,7 @@ static void ApplyDeathShop(bool on) {
     if (on && !s_on && !RetryOk(465)) return;
     if (!on) { s_on = false; return; }
     if (s_on) return;
-    void* arr = il2::FindObjectsOfType("InGameInteractionButton");
+    void* arr = il2::FindObjectsOfTypeAll("InGameInteractionButton");
     if (!arr) { diag::DLOGE("D041a", "未找到商店按钮"); return; }
     DWORD len = 0;
     __try { len = *(DWORD*)((DWORD)arr + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
@@ -1031,8 +1120,13 @@ static void PatchMiniMapVisible(bool on) {
     if (on == applied) return;
     int ok = 0;
     for (int i = 0; i < 3; ++i) {
-        if (on) { if (patch::ForceTrue(kRva[i])) ++ok; }
-        else    { if (patch::RestoreRva(kRva[i]))  ++ok; }
+        BYTE b0 = 0; DWORD addr = 0;
+        __try { void* pp = patch::RvaToPtrDbg(kRva[i]); addr = (DWORD)pp; if (pp) b0 = *(BYTE*)pp; }
+        __except (EXCEPTION_EXECUTE_HANDLER) { b0 = 0xEE; }
+        bool r = on ? patch::ForceTrue(kRva[i]) : patch::RestoreRva(kRva[i]);
+        if (r) ++ok;
+        diag::DLOGI("D045j", "\u8865\u4e01[%d] rva=0x%X addr=%08X \u9996\u5b57\u8282=%02X -> %s",
+                    i, kRva[i], addr, b0, r ? "ok" : "fail");
     }
     applied = on;
     diag::DLOGI("D045j", "\u5c0f\u5730\u56fe\u53ef\u89c1\u8865\u4e01 %s %d/3", on ? "\u5f00" : "\u5173", ok);
@@ -1256,7 +1350,7 @@ static void ApplyFreeShopping(bool on) {
     static DWORD s_btns[64] = { 0 };
     static int   s_count = 0;
     if (on && !s_on) {
-        void* arr = il2::FindObjectsOfType("InGameInteractionButton");
+        void* arr = il2::FindObjectsOfTypeAll("InGameInteractionButton");
         if (!arr) { if (ThrottleLog(351)) diag::DLOGE("D035", "未找到 InGameInteractionButton"); return; }
         DWORD len = 0, data = 0;
         __try { len = *(DWORD*)((DWORD)arr + 0xC); data = (DWORD)arr + 0x10; } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
@@ -1277,15 +1371,86 @@ static void ApplyFreeShopping(bool on) {
             s_btns[s_count++] = btn;
         }
         s_on = true;
-        diag::DLOGI("D035", "购物无消耗：已处理 %d 个商店按钮", s_count); FS(110, s_count ? 1 : 2, s_count);
+        diag::DLOGI("D049a", "购物无消耗：已处理 %d 个商店按钮", s_count); FS(104, s_count ? 1 : 2, s_count);
         BridgeLog("OK 已将 %d 个商店标价置 0", s_count);
     } else if (!on && s_on) {
         s_on = false; s_count = 0;
+    }
+
+    // 持续生效：每帧把场内商店的本地余额拉高（客户端预检用），并打印探针
+    if (on) {
+        static DWORD s_last = 0;
+        DWORD nw = GetTickCount();
+        if (nw - s_last >= 500) {
+            s_last = nw;
+            void* sarr = il2::FindObjectsOfTypeAll("InGameStore");
+            DWORD sn = 0;
+            if (sarr) { __try { sn = *(DWORD*)((DWORD)sarr + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { sn = 0; } }
+            if (sn > 8) sn = 8;
+            int raised = 0, coin0 = -1;
+            for (DWORD i = 0; i < sn; ++i) {
+                DWORD g = 0;
+                __try { g = *(DWORD*)((DWORD)sarr + 0x10 + i * 4); } __except (EXCEPTION_EXECUTE_HANDLER) { continue; }
+                if (!g) continue;
+                int cur = (int)ptrmode::ReadU32(g + 0x94);   // m_CoinNum
+                if (coin0 < 0) coin0 = cur;
+                if (cur < 99999) { SnapSave(g + 0x94); ptrmode::WriteU32(g + 0x94, 99999); ++raised; }
+            }
+            if (ThrottleLog(533)) diag::DLOGI("D049b", "商店 %u 个 余额拉高 %d 个 原余额=%d 按钮=%d", sn, raised, coin0, s_count);
+        }
     }
 }
 
 // 射速类：尝试在候选类的实例上写 m_AttackInterval / m_FireCD
 // （候选类名来自 dump，命中任一即可；未命中会记录日志）
+// 武器射速：自动探测武器对象里指向 *LevelProperties 的指针，再改其 m_AttackInterval
+// 依据 dump：yuhsYuLIuBYIoBqILAQbgopibJWiAmivWmSvhmAe.LevelProperties.m_AttackInterval @0x10 (EncFloat)
+static void ApplyWeaponFireRate(bool on, float scale) {
+    static DWORD last = 0;
+    DWORD now = GetTickCount();
+    if (now - last < 500) return;
+    last = now;
+    if (!on) return;
+
+    static const char* kOuter[] = {
+        "yuhsYuLIuBYIoBqILAQbgopibJWiAmivWmSvhmAe",
+        "bipmVpDyAUsamqfmVzUoQZjdPjrpqyWRdhUdPoy",
+        "zCheAFvvkvNCFedczbPOTWLzdotbVezTTOTHtzV",
+    };
+    int hit = 0, scanned = 0;
+    for (int c = 0; c < 3; ++c) {
+        void* arr = il2::FindObjectsOfTypeAll(kOuter[c]);
+        DWORD n = 0;
+        if (arr) { __try { n = *(DWORD*)((DWORD)arr + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { n = 0; } }
+        if (n > 32) n = 32;
+        for (DWORD i = 0; i < n; ++i) {
+            DWORD obj = 0;
+            __try { obj = *(DWORD*)((DWORD)arr + 0x10 + i * 4); } __except (EXCEPTION_EXECUTE_HANDLER) { continue; }
+            if (!obj) continue;
+            ++scanned;
+            // 扫指针字段，找指向名字含 Level/Properties 的对象
+            for (DWORD off = 0x0C; off < 0x200; off += 4) {
+                DWORD p = 0;
+                __try { p = *(DWORD*)(obj + off); } __except (EXCEPTION_EXECUTE_HANDLER) { break; }
+                if (p < 0x10000) continue;
+                void* k = nullptr;
+                __try { k = il2::ObjectClass((void*)p); } __except (EXCEPTION_EXECUTE_HANDLER) { continue; }
+                if (!k) continue;
+                const char* cn = il2::ClassName(k);
+                if (!cn) continue;
+                if (!strstr(cn, "Level") && !strstr(cn, "Properties")) continue;
+                float cur = ptrmode::DecField(p + 0x10);
+                if (cur <= 0.005f || cur > 5.0f) continue;
+                float want = cur / (scale > 0.0f ? scale : 1.0f);
+                if (want < 0.005f) want = 0.005f;
+                SnapSave(p + 0x10); ptrmode::WriteFieldAuto(p + 0x10, want);
+                ++hit;
+                if (ThrottleLog(535)) diag::DLOGI("D037", "\u5c04\u901f: %s +0x%X -> %s  %.3f -> %.3f", Nic(kOuter[c]), off, cn, cur, want);
+            }
+        }
+    }
+    if (ThrottleLog(536)) diag::DLOGI("D037", "\u5c04\u901f: \u626b\u63cf%d \u5199\u5165%d (scale=%.2f)", scanned, hit, scale);
+}
 static void ApplyFireInterval(bool fast, float interval) {
     static bool  s_applied = false;
     static float s_lastVal = 0.0f;
@@ -1396,8 +1561,9 @@ static void FieldProbe(DWORD self) {
         DWORD raw = ptrmode::ReadU32(addr);
         uint8_t idx = ptrmode::ReadU8(addr + 4);
         float dec = ptrmode::DecField(addr);
-        diag::DLOGI("D232", "功能%d slot+0x%X off=0x%X addr=%08X raw=%08X idx=%u dec=%.3f",
-                    d->id, d->objSlot, d->fieldOff, addr, raw, (unsigned)idx, dec);
+        const char* verdict = (dec <= 0.0f || dec > 10000.0f) ? "\u503c\u5f02\u5e38(\u7591\u9519\u4f4d)" : "\u5408\u7406";
+        diag::DLOGI("D232", "%s(%d) slot+0x%X off=0x%X raw=%08X idx=%u dec=%.3f %s",
+                    FName(d->id), d->id, d->objSlot, d->fieldOff, raw, (unsigned)idx, dec, verdict);
     }
 }
 
@@ -1437,7 +1603,7 @@ static void ApplyFovCamera(bool on, float fov) {
 static void ApplyUseTime(bool on, int pct) {
     static DWORD keys[64] = { 0 };
     static float baseV[64] = { 0 };
-    void* arr = il2::FindObjectsOfType("UsableObject");
+    void* arr = il2::FindObjectsOfTypeAll("UsableObject");
     if (!arr) return;
     DWORD n = 0;
     __try { n = *(DWORD*)((DWORD)arr + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
@@ -1506,7 +1672,7 @@ static void EnsureUsingHook(bool on) {
     if (on) {
         void* tramp = nullptr;
         // 前 6 字节：push ebp; mov ebp,esp; sub esp,0x14
-        if (patch::InstallDetour(0x016B3FF0u, (void*)&HookAddUsingTime, 6, &tramp)) {
+        if (hookeng::Install(0x016B3FF0u, (void*)&HookAddUsingTime, &tramp)) {
             g_trampAddUsingTime = tramp;
             g_usingHookOn = 1;
             diag::DLOGI("D047a", "\u4ea4\u4e92 hook \u5df2\u5b89\u88c5 tramp=%08X", (unsigned)tramp);
@@ -1524,7 +1690,7 @@ static void ApplyUseMinTime(bool minOn, bool fastOn) {
     if (now - last < 300) return;
     last = now;
     const bool on = minOn || fastOn;
-    void* arr = il2::FindObjectsOfType("UsableObject");
+    void* arr = il2::FindObjectsOfTypeAll("UsableObject");
     if (!arr) return;
     DWORD n = 0;
     __try { n = *(DWORD*)((DWORD)arr + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
@@ -1539,47 +1705,361 @@ static void ApplyUseMinTime(bool minOn, bool fastOn) {
         float cur = ptrmode::DecField(o + 0x1C);     // m_TimeComsuption (EncFloat)
         if (minOn) {
             // 模式A：压到游戏允许的最短时间
-            if (cur > lim) { ptrmode::WriteFieldAuto(o + 0x1C, lim); ++hit; }
+            if (cur > lim) { SnapSave(o + 0x1C); ptrmode::WriteFieldAuto(o + 0x1C, lim); ++hit; }
             float first = ptrmode::DecField(o + 0x24);
-            if (first > lim) ptrmode::WriteFieldAuto(o + 0x24, lim);
+            if (first > lim) { SnapSave(o + 0x24); ptrmode::WriteFieldAuto(o + 0x24, lim); }
         } else if (fastOn) {
-            // 模式B：原始耗时 / 1.25（不低于最短时间）
-            float want = cur / 1.25f;
-            if (want < lim) want = lim;
-            if (cur > want + 0.001f) { ptrmode::WriteFieldAuto(o + 0x1C, want); ++hit; }
-            float first = ptrmode::DecField(o + 0x24);
-            float wantF = first / 1.25f;
-            if (wantF < lim) wantF = lim;
-            if (first > wantF + 0.001f) ptrmode::WriteFieldAuto(o + 0x24, wantF);
+            // 模式B：必须由"首次捕获的基准值"计算。
+            // 若每次都拿当前值 /1.25，会逐步递减到下限（审查 R-11）。
+            struct Ent { DWORD obj; float baseT; float baseF; };
+            static Ent s_ent[64];
+            int slot = -1;
+            for (int e = 0; e < 64; ++e) {
+                if (s_ent[e].obj == o) { slot = e; break; }
+                if (s_ent[e].obj == 0) { s_ent[e].obj = o; s_ent[e].baseT = cur;
+                                         s_ent[e].baseF = ptrmode::DecField(o + 0x24); slot = e; break; }
+            }
+            if (slot >= 0) {
+                float want = s_ent[slot].baseT / 1.25f;
+                if (want < lim) want = lim;
+                float nowT = ptrmode::DecField(o + 0x1C);
+                if (nowT > want + 0.001f) { SnapSave(o + 0x1C); ptrmode::WriteFieldAuto(o + 0x1C, want); ++hit; }
+                float wantF = s_ent[slot].baseF / 1.25f;
+                if (wantF < lim) wantF = lim;
+                float nowF = ptrmode::DecField(o + 0x24);
+                if (nowF > wantF + 0.001f) { SnapSave(o + 0x24); ptrmode::WriteFieldAuto(o + 0x24, wantF); }
+            }
         }
         else    { if (cur < lim) { ptrmode::WriteFieldAuto(o + 0x1C, lim); ++hit; } }
     }
     if (on && hit && ThrottleLog(530)) diag::DLOGI("D046a", "\u4ea4\u4e92\uff1a%d \u4e2a\u5bf9\u8c61\u538b\u5230\u6700\u77ed\u65f6\u95f4", hit);
 }
-// ---- 完美开锁：hook UsableObject.NotifyQTEResult，结果强制为 Perfect(1) ----
-static void* g_trampQTE = nullptr;
+// ---- 完美开锁：hook NotifyQTEResult（虚方法，基类+子类都要），结果强制 Perfect ----
 static volatile long g_qteOn = 0;
 
-extern "C" __declspec(naked) void HookNotifyQTEResult() {
+// 两个 hook 点各用一个裸函数（trampoline 各自独立）
+static void* g_trampQTE  = nullptr;   // 基类 0x16B87E0
+static void* g_trampQTE2 = nullptr;   // 子类 0x1A18680
+
+extern "C" __declspec(naked) void HookNotifyQTE_Base() {
     __asm {
         mov dword ptr [esp + 8], 1     // result = eQTEResult.Perfect
         jmp dword ptr [g_trampQTE]
     }
 }
 
+extern "C" __declspec(naked) void HookNotifyQTE_Fish() {
+    __asm {
+        mov dword ptr [esp + 8], 1
+        jmp dword ptr [g_trampQTE2]
+    }
+}
+
+// 完美开锁（数据路径）：把 UsableObject.m_QTEProperties(0x64).triggerRate(0x8) 置 0，
+// QTE 转盘根本不触发 → 交互必然成功，等价于"完美"。不依赖改代码（代码段被内核保护）。
+
+static void ApplyPerfectLockData(bool on) {
+    static DWORD last = 0;
+    DWORD now = GetTickCount();
+    if (now - last < 400) return;
+    last = now;
+
+    void* arr = il2::FindObjectsOfTypeAll("UsableObject");
+    if (!arr) {
+        // 第三条路径：GameObject.Find（借鉴 IL2CPP_Resolver）
+        static const char* kNames[] = { "Door", "Box", "Vault", "Lock", "UsableObject" };
+        int got = 0;
+        for (int i2 = 0; i2 < 5; ++i2) {
+            void* go = il2::FindGameObject(kNames[i2]);
+            if (!go) continue;
+            DWORD o = (DWORD)il2::GetComponentByName(go, "UsableObject");
+            if (!o) continue;
+            DWORD qte = ptrmode::ReadPtr(o + 0x64);
+            if (!qte) continue;
+            SnapSave(qte + 0x08);
+            ptrmode::WriteFieldAuto(qte + 0x08, 0.0f);
+            ++got;
+        }
+        if (got && ThrottleLog(537)) diag::DLOGI("D048e", "\u5c4f\u853d\u51fa\u9501(GameObject.Find)\uff1a%d \u4e2a", got);
+        return;
+    }
+    if (!arr) return;
+    DWORD n = 0;
+    __try { n = *(DWORD*)((DWORD)arr + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
+    if (n > 128) n = 128;
+    int hit = 0;
+    for (DWORD i = 0; i < n; ++i) {
+        DWORD o = 0;
+        __try { o = *(DWORD*)((DWORD)arr + 0x10 + i * 4); } __except (EXCEPTION_EXECUTE_HANDLER) { continue; }
+        if (!o) continue;
+        DWORD qte = ptrmode::ReadPtr(o + 0x64);
+        if (!qte) continue;
+        if (on) { ptrmode::WriteFieldAuto(qte + 0x08, 0.0f); ++hit; }
+    }
+    if (on && ThrottleLog(534)) diag::DLOGI("D048e", "\u5b8c\u7f8e\u5f00\u9501(\u6570\u636e)\uff1a%d \u4e2a\u4ea4\u4e92\u7269 triggerRate=0", hit);
+}
+
 static void EnsureQteHook(bool on) {
-    static bool inited = false;
-    if (on && !inited) {
-        void* tramp = nullptr;
-        if (patch::InstallDetour(0x016B87E0u, (void*)&HookNotifyQTEResult, 0, &tramp)) {
-            g_trampQTE = tramp;
-            inited = true;
-            diag::DLOGI("D048a", "完美开锁 hook 已安装 tramp=%08X", (unsigned)tramp);
-        } else {
-            diag::DLOGE("D048a", "完美开锁 hook 安装失败");
+    // NotifyQTEResult 是虚方法：基类与各子类各有独立实现，必须逐个 hook，
+    // 否则虚表跳到子类实现时基类 hook 永远不会被调用。
+    static const DWORD kRva[] = {
+        0x016B87E0u,   // UsableObject      (virtual，基类)
+        0x01A18680u,   // FishingTreasure    (override)
+    };
+    static void* s_tramp[2] = { nullptr, nullptr };
+    static bool  s_done[2]  = { false, false };
+    if (on) {
+        for (int i = 0; i < 2; ++i) {
+            if (s_done[i]) continue;
+            void* tr = nullptr;
+            void* fn = (i == 0) ? (void*)&HookNotifyQTE_Base : (void*)&HookNotifyQTE_Fish;
+            if (hookeng::Install((unsigned long)kRva[i], fn, &tr)) {
+                s_tramp[i] = tr; s_done[i] = true;
+                if (i == 0) g_trampQTE = tr; else g_trampQTE2 = tr;
+                diag::DLOGI("D048a", "完美开锁 hook[%d] RVA=0x%X tramp=%08X", i, kRva[i], (unsigned)tr);
+            } else {
+                diag::DLOGE("D048a", "完美开锁 hook[%d] RVA=0x%X 安装失败", i, kRva[i]);
+            }
         }
     }
     g_qteOn = on ? 1 : 0;
+}
+
+// 早期补丁：DLL 刚加载时（反作弊驱动可能尚未布防）抢先尝试改页/装钩
+void EarlyPatchAttempt() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    int ok = 0;
+    ok += patch::ForceTrue(0x19B2F30u) ? 1 : 0;
+    ok += patch::ForceTrue(0x19B2760u) ? 1 : 0;
+    ok += patch::ForceTrue(0x19CEA90u) ? 1 : 0;
+    diag::DLOGI("D052a", "\u65e9\u671f\u8865\u4e01\uff1a\u5c0f\u5730\u56fe %d/3", ok);
+}
+
+// ===== 指针层 hook（不碰代码段）=====
+static volatile long g_hitAddTime = 0, g_hitSubCoin = 0, g_hitMiniVis = 0;
+static void* g_trampAddTime = nullptr;
+static void* g_trampSubCoin = nullptr;
+static void* g_trampMiniVis = nullptr;
+static volatile long g_useScale100 = 100;
+// 审查 R-10：开关应控制 stub 行为，而不是靠卸载 hook。
+// 这样取消勾选立即生效，且不存在"指针还原竞态"。
+static volatile long g_hQteOn     = 0;
+static volatile long g_hUseTimeOn = 0;
+static volatile long g_hSubCoinOn = 0;
+static volatile long g_hMiniVisOn = 0;
+
+// AddUsingTime(AddUsingTimeInfo*) —— 缩放 timeFIntRaw(结构体 +0x4)
+extern "C" __declspec(naked) void HookAddTime_Ptr() {
+    __asm {
+        inc dword ptr [g_hitAddTime]
+        cmp dword ptr [g_hUseTimeOn], 0
+        je  at_pass
+        pushad
+        mov esi, dword ptr [esp + 40]      // 32(pushad) + 8 -> arg0
+        test esi, esi
+        je done
+        mov eax, dword ptr [esi + 4]
+        imul eax, dword ptr [g_useScale100]
+        cdq
+        mov ecx, 100
+        idiv ecx
+        mov dword ptr [esi + 4], eax
+    done:
+        popad
+    at_pass:
+        jmp dword ptr [g_trampAddTime]
+    }
+}
+
+// SubCoin(int,int,int) —— 直接返回 0（this + 3 参 = 16 字节）
+extern "C" __declspec(naked) void HookSubCoin_Ptr() {
+    __asm {
+        inc dword ptr [g_hitSubCoin]
+        cmp dword ptr [g_hSubCoinOn], 0
+        je  sc_pass
+        xor eax, eax
+        ret 0x10
+    sc_pass:
+        jmp dword ptr [g_trampSubCoin]
+    }
+}
+
+// IsCanShowInMiniMap(PlayerController) —— 返回 true（this + 1 参 = 8 字节）
+extern "C" __declspec(naked) void HookMiniVis_Ptr() {
+    __asm {
+        inc dword ptr [g_hitMiniVis]
+        cmp dword ptr [g_hMiniVisOn], 0
+        je  mv_pass
+        mov eax, 1
+        ret 8
+    mv_pass:
+        jmp dword ptr [g_trampMiniVis]
+    }
+}
+
+
+// ===== \u5b8c\u7f8e\u51fa\u9501\uff08\u6307\u9488\u5c42\uff09=====
+static void* g_qtePtrOrig = nullptr;
+static DWORD g_qtePtrSlot = 0;
+static volatile long g_qteHit = 0;
+static DWORD g_qteS0 = 0, g_qteS1 = 0, g_qteS2 = 0, g_qteS3 = 0;
+
+extern "C" __declspec(naked) void HookQTE_Ptr() {
+    __asm {
+        pushad
+        mov eax, dword ptr [esp + 32]
+        mov dword ptr [g_qteS0], eax
+        mov eax, dword ptr [esp + 36]
+        mov dword ptr [g_qteS1], eax
+        mov eax, dword ptr [esp + 40]
+        mov dword ptr [g_qteS2], eax
+        mov eax, dword ptr [esp + 44]
+        mov dword ptr [g_qteS3], eax
+        inc dword ptr [g_qteHit]
+        popad
+        cmp dword ptr [g_hQteOn], 0
+        je  qte_pass
+        mov dword ptr [esp + 0x0C], 1
+    qte_pass:
+        jmp dword ptr [g_qtePtrOrig]
+    }
+}
+
+
+static void QtePtrWatch() {
+    if (g_qteHit && g_qteS2) {
+        static bool once = false;
+        if (!once) { once = true;
+            diag::DLOGI("D053d", "QTE \u547d\u4e2d ret=%08X this=%08X arg1=%u arg2=%u", g_qteS0, g_qteS1, g_qteS2, g_qteS3); }
+    }
+    if (!g_qtePtrSlot) return;
+    static DWORD last = 0; DWORD nw = GetTickCount();
+    if (nw - last < 2000) return;
+    last = nw;
+    DWORD cur = 0;
+    __try { cur = *(DWORD*)g_qtePtrSlot; } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
+    if (cur != (DWORD)&HookQTE_Ptr) {
+        DWORD o1 = 0;
+        if (patch::ProtectMemEx((void*)g_qtePtrSlot, 4, PAGE_READWRITE, &o1)) {
+            __try { *(DWORD*)g_qtePtrSlot = (DWORD)&HookQTE_Ptr; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            diag::DLOGI("D053c", "\u6307\u9488\u88ab\u6539\u56de %08X\uff0c\u5df2\u91cd\u6253", cur);
+        }
+    }
+}
+
+// ===== 声明式 hook 表（MDB HookManager 思路）=====
+static hooktab::Def g_hooks[] = {
+    { "UsableObject", "NotifyQTEResult", 3, (void*)&HookQTE_Ptr, &g_qtePtrOrig, &g_qteHit, "qte", &g_qtePtrSlot },
+    { "UsableObject", "AddUsingTime", 1, (void*)&HookAddTime_Ptr, &g_trampAddTime, &g_hitAddTime, "usetime", nullptr },
+    { "PlayerController", "SubCoin", 3, (void*)&HookSubCoin_Ptr, &g_trampSubCoin, &g_hitSubCoin, "subcoin", nullptr },
+    { "UIInGameMiniMapItemBaseCtr", "IsCanShowInMiniMap", 1, (void*)&HookMiniVis_Ptr, &g_trampMiniVis, &g_hitMiniVis, "minivis", nullptr },
+};
+static const int g_hookN = (int)(sizeof(g_hooks) / sizeof(g_hooks[0]));
+
+static void EnsureHooks(const DmmCmd& cmd) {
+    // R-10：先开启行为开关，hook 一旦装上就不再卸载（避免还原竞态）。
+    // 取消勾选时 stub 直接跳原函数，效果立即消失。
+    g_hQteOn     = cmd.on[112] ? 1 : 0;
+    g_hUseTimeOn = cmd.on[103] ? 1 : 0;
+    g_hSubCoinOn = cmd.on[104] ? 1 : 0;
+    g_hMiniVisOn = cmd.on[100] ? 1 : 0;
+
+    hooktab::Ensure(g_hooks, g_hookN, "qte",     true);
+    hooktab::Ensure(g_hooks, g_hookN, "usetime", true);
+    hooktab::Ensure(g_hooks, g_hookN, "subcoin", true);
+    hooktab::Ensure(g_hooks, g_hookN, "minivis", true);
+    // 切换状态可审计：区分"已暂停"（开关关，hook 在）与"已卸载"（退出还原）
+    {
+        static int lastMask = -1;
+        int mask = (g_hQteOn ? 1 : 0) | (g_hUseTimeOn ? 2 : 0) | (g_hSubCoinOn ? 4 : 0) | (g_hMiniVisOn ? 8 : 0);
+        if (mask != lastMask) {
+            lastMask = mask;
+            diag::DLOGI("D076", "hook 行为开关 qte=%d usetime=%d subcoin=%d minivis=%d（hook 保持安装）",
+                        g_hQteOn, g_hUseTimeOn, g_hSubCoinOn, g_hMiniVisOn);
+        }
+    }
+    hooktab::LogCounters(g_hooks, g_hookN);
+}
+
+// ===== \u8bca\u65ad\uff1aMethodInfo \u9875\u5c5e\u6027 =====
+static void ApplyMiProbe(bool on) {
+    static bool done = false;
+    if (!on || done) return;
+    done = true;
+    il2::DumpMethodInfo("UsableObject", "NotifyQTEResult", 3);
+    il2::DumpMethodInfo("UsableObject", "AddUsingTime", 1);
+    il2::DumpMethodInfo("PlayerController", "SubCoin", 3);
+}
+
+// ===== \u8bca\u65ad\uff1a\u6a21\u5757\u53ef\u5199\u6027 =====
+static void ApplyModProbe(bool on) {
+    static bool done = false;
+    if (!on || done) return;
+    done = true;
+    static const char* kMods[] = { "GameAssembly.dll", "UnityPlayer.dll", "d3d9.dll", "d3d11.dll",
+                                   "dxgi.dll", "ws2_32.dll", "brms.dll", "user32.dll" };
+    for (int i = 0; i < 8; ++i) {
+        HMODULE h = GetModuleHandleA(kMods[i]);
+        if (!h) continue;
+        IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)h;
+        IMAGE_NT_HEADERS32* nt = (IMAGE_NT_HEADERS32*)((BYTE*)h + dos->e_lfanew);
+        IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+        DWORD code = (DWORD)h + sec[0].VirtualAddress;
+        MEMORY_BASIC_INFORMATION mbi; ZeroMemory(&mbi, sizeof(mbi));
+        VirtualQuery((void*)code, &mbi, sizeof(mbi));
+        diag::DLOGI("D054a", "%-18s base=%08X prot=0x%X type=0x%X", kMods[i], (unsigned)h, (unsigned)mbi.Protect, (unsigned)mbi.Type);
+    }
+}
+
+// ===== \u5c0f\u5730\u56fe\u76f4\u547c =====
+static void MiniMapDirectCall() {
+    static DWORD last = 0; DWORD now = GetTickCount();
+    if (now - last < 1000) return;
+    last = now;
+
+    DWORD ctrl = 0;
+    void* farr = il2::FindObjectsOfTypeAll("FogViewObject");
+    DWORD fn = 0;
+    if (farr) { __try { fn = *(DWORD*)((DWORD)farr + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { fn = 0; } }
+    for (DWORD i = 0; i < fn && !ctrl; ++i) {
+        DWORD o = 0;
+        __try { o = *(DWORD*)((DWORD)farr + 0x10 + i * 4); } __except (EXCEPTION_EXECUTE_HANDLER) { continue; }
+        if (o) ctrl = ptrmode::ReadPtr(o + 0x38);
+    }
+    if (!ctrl) { if (ThrottleLog(540)) diag::DLOGE("D045k", "FogViewObject %u \u4e2a\uff0c\u672a\u53d6\u5230 controller", fn); return; }
+
+    void* ck = il2::ObjectClass((void*)ctrl);
+    void* mm = ck ? il2::FindMethod(ck, "ShowMiniMapItemByConfig", 2) : nullptr;
+
+    void* parr = il2::FindObjectsOfTypeAll("PlayerController");
+    DWORD pn = 0;
+    if (parr) { __try { pn = *(DWORD*)((DWORD)parr + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) { pn = 0; } }
+    if (pn > 32) pn = 32;
+
+    int total = 0, noId = 0, noTr = 0, ok = 0, ex = 0;
+    for (DWORD i = 0; i < pn; ++i) {
+        DWORD pc = 0;
+        __try { pc = *(DWORD*)((DWORD)parr + 0x10 + i * 4); } __except (EXCEPTION_EXECUTE_HANDLER) { continue; }
+        if (!pc) continue;
+        ++total;
+        DWORD pv = ptrmode::ReadPtr(pc + 0xAC);
+        int actorId = pv ? (int)ptrmode::ReadU32(pv + 0x60) : 0;
+        if (actorId <= 0 && pv) actorId = (int)ptrmode::ReadU32(pv + 0x1C);
+        if (actorId <= 0) { ++noId; continue; }
+        DWORD tr = ptrmode::ReadPtr(pc + 0xC8);
+        if (!tr) { ++noTr; continue; }
+        if (!mm) { ++ex; continue; }
+        void* params[2] = { &actorId, (void*)tr };
+        bool threw = false;
+        __try { char e2[64] = { 0 }; il2::Invoke(mm, (void*)ctrl, params, e2, sizeof(e2)); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { threw = true; }
+        if (threw) ++ex; else ++ok;
+    }
+    if (ThrottleLog(541))
+        diag::DLOGI("D045k", "ctrl=%08X \u73a9\u5bb6=%d \u6210\u529f=%d \u65e0ID=%d \u65e0Tr=%d \u5f02\u5e38=%d",
+                    (unsigned)ctrl, total, ok, noId, noTr, ex);
 }
 
 void ApplyUiToggles(const DmmCmd& cmd) {
@@ -1593,12 +2073,37 @@ void ApplyUiToggles(const DmmCmd& cmd) {
                         cmd.on[100], cmd.on[101], cmd.on[102], cmd.on[103], cmd.on[104]);
         }
     }
-    __try { EnsureQteHook(cmd.on[101] != 0); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    // 一次性诊断：ASLR 滑移 + 目标 RVA 是否为可执行代码（首字节应为 0x55/0x8B/0x83 等）
+    {
+        static bool s_rvaChk = false;
+        if (!s_rvaChk) {
+            s_rvaChk = true;
+            DWORD slide = (DWORD)patch::ModuleSlide();
+            BYTE* pQ = (BYTE*)0; BYTE b0 = 0, b1 = 0;
+            __try { pQ = (BYTE*)patch::RvaToPtrDbg(0x016B87E0u); if (pQ) { b0 = pQ[0]; b1 = pQ[1]; } }
+            __except (EXCEPTION_EXECUTE_HANDLER) { b0 = 0xFF; }
+            diag::DLOGI("D048b", "GameAssembly \u6ed1\u79fb=0x%X \u76ee\u6807=%08X \u9996\u5b57\u8282=%02X %02X",
+                        slide, (unsigned)pQ, b0, b1);
+        }
+    }
+    __try { ApplyPerfectLockData(cmd.on[101] != 0); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    // GUI 已断开 / 退出中：不碰任何 il2cpp（避免 GC SuspendThread 崩溃）
+    if (!g_shm || g_shm->pid == 0 || g_shm->cmd.quit) return;
+    __try { EnsureHooks(cmd); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    g_useScale100 = cmd.on[103] ? 125 : 100;
+    __try { QtePtrWatch(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { ApplyModProbe(cmd.on[113] != 0); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { ApplyMiProbe(cmd.on[109] != 0); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { if (cmd.on[100]) MiniMapDirectCall(); } __except (EXCEPTION_EXECUTE_HANDLER) {}
     // 交互速度：改用 UsableObject.m_TimeComsuption = m_MinUsingTimeLimit（两端一致的配置值）
     // 不再 hook AddUsingTime：缩放时间增量会让本地进度条与服务端结算不一致 → 数据异常
     { bool minOn = cmd.on[102] != 0;
       bool fastOn = cmd.on[103] != 0;
-      __try { ApplyUseMinTime(minOn, fastOn); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
+      // ×1.25 走 AddUsingTime hook（RVA 现在能正确解析）；最短时间走配置写入
+      __try { EnsureUsingHook(fastOn); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+      g_usingScale = fastOn ? 125 : 100;
+      __try { ApplyUseMinTime(minOn, fastOn); }
+      __except (EXCEPTION_EXECUTE_HANDLER) { static bool w = false; if (!w) { w = true; diag::DLOGE("D046a", "\u4ea4\u4e92\u5904\u7406\u629b\u5f02\u5e38 0x%08X", GetExceptionCode()); } } }
     // GUI 已断开或正在退出：绝不调用 il2cpp（避免 GC SuspendThread 崩溃）
     if (!g_shm || g_shm->pid == 0 || g_shm->cmd.quit) return;
     // 开关变化日志：一目了然地看到 GUI 到底发了什么
@@ -1650,59 +2155,12 @@ void ApplyUiToggles(const DmmCmd& cmd) {
         }
     }
 
-    // 存在于组件上的开关（需实例）
-    // 满级攻速(120) 优先于无冷射速(121)：两者命中的是同一批字段，120 用更小的间隔
-    __try {
-        if (cmd.on[120])      ApplyFireInterval(true, 0.02f);
-        else if (cmd.on[121]) ApplyFireInterval(true, 0.05f);
-        else                  ApplyFireInterval(false, 0.0f);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyStoreCooldown(cmd.on[111] != 0); } __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyMapHighlight(cmd.on[102] != 0); }      __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { ApplyWeaponFireRate(cmd.on[106] != 0, 2.0f); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    { static long lastRestore = 0; if (cmd.on[107] && !lastRestore) { lastRestore = 1; SnapRestoreAll(); } else if (!cmd.on[107]) lastRestore = 0; }
     __try { ApplyMapWide(cmd.on[100] != 0); }          __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyFastTask(cmd.on[152] != 0); }          __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyXRay(cmd.on[101] != 0); }              __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyWallClimb(cmd.on[132] != 0); }         __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyDeathShop(cmd.on[113] != 0); }         __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyPerfectLock(cmd.on[142] != 0); }       __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyDisableQTE(cmd.on[143] != 0); }        __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyTrueDamage(cmd.on[125] != 0); }        __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyLockHp(cmd.on[135] != 0); }            __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyThrowBoost(cmd.on[112] != 0); }       __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyCooldownMulti(cmd.on[111] != 0); }     __except (EXCEPTION_EXECUTE_HANDLER) {}
-    __try { ApplyFreeShopping(cmd.on[110] != 0); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { ApplyFreeShopping(cmd.on[104] != 0); } __except (EXCEPTION_EXECUTE_HANDLER) {}
 
 
-    for (int i = 0; i < (int)(sizeof(kUiFeat) / sizeof(kUiFeat[0])); ++i) {
-        const UiFeat& u = kUiFeat[i];
-        bool on = (u.id >= 0 && u.id < DMM_MAX_ID) && (cmd.on[u.id] != 0);
-        bool okWritten = false;
-        if (on) {
-            if (!g_uiBase[u.id]) {
-                g_uiBase[u.id] = true;
-                g_uiBaseVal[u.id] = ptrmode::GetFieldOn(self, u.slot, u.off);
-            }
-            float v;
-            if (u.mode == 0)      v = g_uiBaseVal[u.id] * u.factor;
-            else if (u.mode == 2) v = ptrmode::GetFieldOn(self, u.slot, u.srcOff);
-            else                  v = u.abs;
-            ptrmode::SetFieldOn(self, u.slot, u.off, v);
-            // 回读校验：写不进去的字段及时暴露
-            float rb = ptrmode::GetFieldOn(self, u.slot, u.off);
-            float diff = (rb > v ? rb - v : v - rb);
-            if (diff > (v > 0 ? v * 0.05f : 0.05f) + 0.001f) {
-                static bool warned[256] = { false };
-                if (u.id < 256 && !warned[u.id]) {
-                    warned[u.id] = true;
-                    diag::DLOGE("D060w", "功能%d 写入后读回 %.3f 与目标 %.3f 不符", u.id, rb, v);
-                }
-            }
-        } else if (g_uiBase[u.id]) {
-            ptrmode::SetFieldOn(self, u.slot, u.off, g_uiBaseVal[u.id]);
-            g_uiBase[u.id] = false;
-        }
-        if (u.id >= 0 && u.id < DMM_MAX_ID) FS(u.id, on ? (okWritten ? 1 : 2) : 0, 0);
-    }
 }
 
 // 写入自检：对每个已接入的字段开关，读基准 → 写微调值 → 读回 → 还原
@@ -1712,21 +2170,6 @@ void SelfTestWrites() {
     if (!self || !g_offsetsOk) { BridgeLog("ERR 自检：无实例或偏移未就绪"); return; }
     int pass = 0, fail = 0;
 
-    for (int i = 0; i < (int)(sizeof(kUiFeat) / sizeof(kUiFeat[0])); ++i) {
-        const UiFeat& u = kUiFeat[i];
-        if (u.mode == 2) continue;                     // 跟随类不测
-        float base = ptrmode::GetFieldOn(self, u.slot, u.off);
-        float probe = (u.mode == 0) ? base * 1.05f : base + 1.0f;
-        if (probe == base) probe = base + 0.5f;
-        bool w = ptrmode::SetFieldOn(self, u.slot, u.off, probe);
-        float rb = ptrmode::GetFieldOn(self, u.slot, u.off);
-        ptrmode::SetFieldOn(self, u.slot, u.off, base);   // 还原
-        float d = (rb > probe ? rb - probe : probe - rb);
-        bool ok = w && d <= (probe > 0 ? probe * 0.05f : 0.05f) + 0.001f;
-        if (ok) ++pass; else ++fail;
-        diag::DLOGI("D060v", "功能%d base=%.3f probe=%.3f 读回=%.3f %s",
-                    u.id, base, probe, rb, ok ? "PASS" : "FAIL");
-    }
     if (g_shm) {
         g_shm->selfTestPass = pass;
         g_shm->selfTestFail = fail;

@@ -29,6 +29,7 @@ static char  g_dbgName[5][32];
 static int   g_dbgCount = 0;
 
 bool FindSlotByName(const char* want, DWORD* outSlot) {
+    __try {
     if (!g_base) return false;
     IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)g_base;
     if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
@@ -75,10 +76,13 @@ bool FindSlotByName(const char* want, DWORD* outSlot) {
         }
     }
     return false;
+
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
 // 已知槽位 RVA（来自历史成功日志换算），优先尝试，命中即用
 bool TryKnownRva(const char* want, const DWORD* rvas, int n, DWORD* outSlot) {
+    __try {
     for (int i = 0; i < n; ++i) {
         DWORD slot = g_base + rvas[i];
         if (!InRange(slot, 4)) continue;
@@ -92,6 +96,8 @@ bool TryKnownRva(const char* want, const DWORD* rvas, int n, DWORD* outSlot) {
         diag::DLOGT("D031e", "%s RVA 0x%X 校验失败 (klass=%08X)", want, rvas[i], klass);
     }
     return false;
+
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
 bool InitKeys() {
@@ -153,10 +159,49 @@ bool InitKeys() {
     return false;
 }
 
+// \u5728\u53ef\u5199\u6570\u636e\u6bb5\u91cc\u626b\u63cf"\u503c\u7b49\u4e8e value \u7684 DWORD"\u2014\u2014\u6bd4\u6309\u7c7b\u540d\u5339\u914d\u53ef\u9760\u5f97\u591a
+// \u7528\u4e8e\u627e\u5230 "\u6301\u6709\u8be5 klass \u6307\u9488\u7684\u9759\u6001\u5b57\u6bb5\u69fd\u4f4d"
+bool FindSlotByValue(DWORD value, DWORD* outSlot) {
+    __try {
+    if (!g_base || !value) return false;
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)g_base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
+    IMAGE_NT_HEADERS32* nt = (IMAGE_NT_HEADERS32*)(g_base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return false;
+    IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
+        DWORD ch = sec[i].Characteristics;
+        if (!(ch & IMAGE_SCN_MEM_WRITE)) continue;      // \u53ea\u770b\u53ef\u5199\u6bb5
+        if (ch & IMAGE_SCN_MEM_EXECUTE) continue;       // \u8df3\u8fc7\u4ee3\u7801\u6bb5
+        DWORD start = g_base + sec[i].VirtualAddress;
+        DWORD len = sec[i].Misc.VirtualSize ? sec[i].Misc.VirtualSize : sec[i].SizeOfRawData;
+        if (!len) continue;
+        for (DWORD a = start; a + 4 <= start + len; a += 4) {
+            DWORD v = 0;
+            __try { v = *(DWORD*)a; } __except (EXCEPTION_EXECUTE_HANDLER) { break; }
+            if (v != value) continue;
+            if (!Readable(value, dm::sz::CLASS_MINI)) continue;
+            *outSlot = a;
+            diag::DLOGI("D031f", "\u6309\u503c\u547d\u4e2d\u69fd\u4f4d %08X (klass=%08X)", a, value);
+            return true;
+        }
+    }
+    return false;
+
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
 bool FindPcSlot() {
     DWORD slot = 0;
     static const DWORD kPcRva[] = { dm::off::PLAYERCONTROLLER_CLASS_SLOT_RVA };
-    if (!TryKnownRva("PlayerController", kPcRva, 1, &slot) && !FindSlotByName("PlayerController", &slot)) {
+    bool ok = TryKnownRva("PlayerController", kPcRva, 1, &slot);
+    if (!ok) ok = FindSlotByName("PlayerController", &slot);
+    if (!ok) {
+        extern DWORD ga_class();
+        DWORD k = ga_class();
+        if (k) ok = FindSlotByValue(k, &slot);
+    }
+    if (!ok) {
             // D311 throttle: 每 10 秒最多一条，避免 200ms 刷屏
             static DWORD s311 = 0; DWORD n311 = GetTickCount();
             if (n311 - s311 > 10000) { s311 = n311;

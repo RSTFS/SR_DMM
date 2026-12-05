@@ -143,16 +143,21 @@ namespace ptrmode {
 
 // 写字段：先尝试 EncFloat，失败或读回不符则按明文 float 写
 bool WriteFieldAuto(DWORD addr, float v) {
-    DWORD base = addr & ~7u;      // EncFloat 对齐到 8 字节
-    DWORD off = addr - base;
-    if (off == 0) {
-        if (ptrmode::EncF(addr, v)) {
-            float rb = ptrmode::DecF(addr);
-            float d = (rb > v ? rb - v : v - rb);
-            if (d <= (v > 0 ? v * 0.02f : 0.02f) + 0.001f) return true;
-        }
+    // 审查 R-05：同一次操作内只允许一种编码。
+    // 先保存原始 8 字节；若加密写入后读回不符，恢复原始字节并返回失败，
+    // 绝不能改写明文（那会把 EncFloat 字段彻底弄坏）。
+    if (!addr) return false;
+    BYTE bak[8] = { 0 };
+    __try { memcpy(bak, (void*)addr, 8); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+
+    if (ptrmode::EncF(addr, v)) {
+        float rb = ptrmode::DecF(addr);
+        float d = (rb > v ? rb - v : v - rb);
+        if (d <= (v > 0 ? v * 0.02f : 0.02f) + 0.001f) return true;
     }
-    return ptrmode::WritePlainF(addr, v);
+    // 加密路径不成立：回滚到原始字节
+    __try { memcpy((void*)addr, bak, 8); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return false;
 }
 
 } // namespace ptrmode
