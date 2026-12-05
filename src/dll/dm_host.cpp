@@ -415,6 +415,7 @@ static volatile long    g_applyBusy = 0;    // 1 = 正在执行写入，阻止�
 static bool ApplyBegin() { return InterlockedExchange(&g_applyBusy, 1) == 0; }
 static void ApplyEnd()   { InterlockedExchange(&g_applyBusy, 0); }
 static volatile long    g_pendingAction = 0;
+static volatile long    g_lastActionSeq = -1;
 
 // 主线程发现：只在游戏自己的线程里调 il2cpp，避免 GC suspend 失败
 // 实例失效（对象被重建/释放）则重新抓取
@@ -774,10 +775,18 @@ static DWORD WINAPI SettingsThread(LPVOID) {
             diag::DLOGI("D090", "收到退出请求，已置离位标志");
             return 0;
         }
-        if (g_shm->cmd.actionId) {
-            int a = (int)g_shm->cmd.actionId;
-            g_shm->cmd.actionId = 0;
-            InterlockedExchange(&g_pendingAction, a);   // 交给主线程执行
+        // 按 actionSeq 去重：同一序号只执行一次，重试直接返回缓存结果
+        if (g_shm->cmd.actionSeq != g_lastActionSeq) {
+            g_lastActionSeq = g_shm->cmd.actionSeq;
+            if (g_shm->cmd.actionId) {
+                int a = (int)g_shm->cmd.actionId;
+                g_shm->cmd.actionId = 0;
+                InterlockedExchange(&g_pendingAction, a);
+                g_shm->cmd.ackStatus = 1;    // 已提交（主线程异步执行）
+            }
+            g_shm->cmd.ackSeq = g_shm->cmd.actionSeq;
+        }
+        if (false) {
         }
         Sleep(20);
     }

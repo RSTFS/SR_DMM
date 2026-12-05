@@ -14,7 +14,7 @@ license.lic  许可证（Ed25519 签名，可选指纹绑定）
 GUI 与 DLL 通过**共享内存**通信：
 
 ```
-Local\SR_DMM_SHM     DmmShared，DMM_SHM_VER = 18，magic = 0x4D524453
+Local\SR_DMM_SHM     DmmShared，DMM_SHM_VER = 19，magic = 0x4D524453
 Local\SR_DMM_ATTACH_<pid>   注入握手事件（GUI 等待，DLL 置位）
 ```
 

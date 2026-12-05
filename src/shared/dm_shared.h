@@ -9,7 +9,7 @@
 #define DMM_TOGGLES 96   // 旧定义（保留兼容）
 #define DMM_MAX_ID 256   // 开关/数值容量：按 id 直接索引（UI id 最大 152）
 #define DMM_SHM_MAGIC   0x4D524453u
-#define DMM_SHM_VER 18u
+#define DMM_SHM_VER 19u
 
 // ---------------------------------------------------------------------------
 // 玩家对象内的固定偏移（唯一定义处，dm_ptr.cpp 从这里取）
@@ -114,6 +114,10 @@ struct DmmCmd {
     volatile long actionId;
     volatile long actionParam;   // 动作参数（下拉框选项 / 数值）
     volatile long seq;
+    // 审查建议：动作要有请求序号与确认，不能靠单个 actionId 覆盖
+    volatile long actionSeq;   // GUI 每发一次动作 +1
+    volatile long ackSeq;      // DLL 处理完把 actionSeq 回写
+    volatile long ackStatus;   // 1=成功 2=失败 3=未知动作
 };
 
 #pragma pack(push, 4)

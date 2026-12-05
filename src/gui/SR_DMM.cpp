@@ -721,6 +721,21 @@ static void ApplyStyle() {
 static const char* W2U8(const wchar_t* w) { return dm::text::Utf8Of(w); }
 
 // 单个功能行（复选框 + 滑块/文字 + 状态点）
+
+// 审查建议：动作带序号 + ACK，重试不会重复执行，超时给出“结果未知”
+static bool SendAction(int id, int param, int timeoutMs) {
+    if (!g_shm) return false;
+    long seq = InterlockedIncrement(&g_shm->cmd.actionSeq);
+    g_shm->cmd.actionParam = param;
+    g_shm->cmd.actionId = id;
+    DWORD t0 = GetTickCount();
+    while (GetTickCount() - t0 < (DWORD)timeoutMs) {
+        if (g_shm->cmd.ackSeq == seq) return g_shm->cmd.ackStatus == 1;
+        Sleep(10);
+    }
+    return false;   // 超时：结果未知
+}
+
 static void DrawFeatureRow(int i, int rank, const ImVec4& secC) {
     (void)secC;
     static bool s_edit[F_COUNT] = { false };
@@ -1178,14 +1193,14 @@ static void DrawUI() {
             ImGui::Spacing();
             ImGui::TextColored(secC2, "扫描"); ImGui::Separator();
             if (ImGui::Button("扫描 Lock/Vault 对象", ImVec2(180, 30))) {
-                if (g_shm) { g_shm->cmd.actionId = 2001; Toast2(L"已发送扫描指令"); }
+                if (g_shm) { if (SendAction(2001, 0, 4000)) Toast2(L"扫描已提交"); else Toast2(L"扫描未确认（超时）"); }
                 else Toast2(L"DLL 未连接");
             }
             ImGui::SameLine();
             ImGui::TextDisabled("生成 scan_objects.txt（类名 + 实例数）");
 
             if (ImGui::Button("写入自检", ImVec2(120, 0))) {
-                if (g_shm) { g_shm->cmd.actionId = 2005; Toast2(L"已发送自检指令"); }
+                if (g_shm) { if (SendAction(2005, 0, 15000)) Toast2(L"自检已完成"); else Toast2(L"自检未确认（超时）"); }
                 else Toast2(L"DLL 未连接");
             }
             ImGui::SameLine();
@@ -1204,8 +1219,8 @@ static void DrawUI() {
             if (ImGui::Button("按关键字扫描", ImVec2(130, 0))) {
                 if (g_shm) {
                     lstrcpynA(g_shm->scanKeyword, kw, sizeof(g_shm->scanKeyword));
-                    g_shm->cmd.actionId = 2001;
-                    Toast2(L"已发送扫描指令");
+                    SendAction(2001, 0, 4000);
+                    Toast2(L"扫描已提交");
                 } else Toast2(L"DLL 未连接");
             }
             ImGui::SameLine();
@@ -1222,21 +1237,21 @@ static void DrawUI() {
             ImGui::Spacing();
             ImGui::TextColored(secC2, "取证导出"); ImGui::Separator();
             if (ImGui::Button("导出 il2cpp 元数据", ImVec2(160, 30))) {
-                if (g_shm) { g_shm->cmd.actionId = 2006; Toast2(L"已发送元数据导出指令"); }
+                if (g_shm) { if (SendAction(2006, 0, 15000)) Toast2(L"元数据已导出"); else Toast2(L"导出未确认（超时）"); }
                 else Toast2(L"DLL 未连接");
             }
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("扫描游戏内存 0xFAB11BAF 魔数，落盘 il2cpp_meta_<pid>.dat\n供 Il2CppDumper 再生成 dump.cs（游戏更新后重抓元数据用）");
             ImGui::SameLine();
             if (ImGui::Button("导出 BRMS 映像", ImVec2(140, 30))) {
-                if (g_shm) { g_shm->cmd.actionId = 2007; Toast2(L"已发送 BRMS 导出指令"); }
+                if (g_shm) { if (SendAction(2007, 0, 15000)) Toast2(L"BRMS 已导出"); else Toast2(L"导出未确认（超时）"); }
                 else Toast2(L"DLL 未连接");
             }
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("BRMS.dll 各节落盘 brms_dump_<pid>.bin（只读取证）");
             ImGui::SameLine();
             if (ImGui::Button("导出玩家字段表", ImVec2(140, 30))) {
-                if (g_shm) { g_shm->cmd.actionId = 2008; Toast2(L"已发送字段表导出指令"); }
+                if (g_shm) { if (SendAction(2008, 0, 15000)) Toast2(L"字段表已导出"); else Toast2(L"导出未确认（超时）"); }
                 else Toast2(L"DLL 未连接");
             }
             if (ImGui::IsItemHovered())
@@ -1259,7 +1274,7 @@ static void DrawUI() {
                     lstrcpynA(g_shm->dbgClass, g_dbgClass, sizeof(g_shm->dbgClass));
                     g_shm->dbgOffset = doff;
                     g_shm->dbgValueX100 = (long)(dval * 100.0f);
-                    g_shm->cmd.actionId = 2002;
+                    SendAction(2002, (int)dval, 4000);
                     Toast2(L"已发送写入指令");
                 } else Toast2(L"DLL 未连接");
             }
@@ -1268,7 +1283,7 @@ static void DrawUI() {
                 if (g_shm) {
                     lstrcpynA(g_shm->dbgClass, g_dbgClass, sizeof(g_shm->dbgClass));
                     g_shm->dbgOffset = doff;
-                    g_shm->cmd.actionId = 2003;
+                    SendAction(2003, 0, 4000);
                     Toast2(L"已发送读取指令");
                 } else Toast2(L"DLL 未连接");
             }

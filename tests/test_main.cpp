@@ -18,7 +18,7 @@
 
 // 布局哈希基线：改动偏移/功能表/协议版本时这个值必然变化，
 // 那时要同步改这里，并确认自己是有意为之（而不是手滑）。
-#define EXPECT_LAYOUT_HASH 0xB93EF815u
+#define EXPECT_LAYOUT_HASH 0xEDB9576Cu
 
 static int g_pass = 0;
 static int g_fail = 0;
