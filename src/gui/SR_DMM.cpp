@@ -12,6 +12,7 @@
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx9.h"
 #include "../shared/dm_shared.h"
+#include "../shared/dm_registry.h"
 #include "../shared/dm_ui.h"
 #include "../core/dm_text.h"    // dm::text::Utf8Of（与 dm_diag 共用一份宽转 UTF-8）
 #include "../core/dm_build.h"
@@ -25,6 +26,7 @@
 #include <shobjidl.h>
 
 static void AttachShm();
+static int swRealN = 0;
 static DWORD g_targetPid = 0;   // 当前注入目标；共享内存名按它隔离
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "uuid.lib")
@@ -1004,20 +1006,26 @@ static void DrawUI() {
             ImGui::Spacing();
             ImGui::TextColored(secC, "开关"); ImGui::Separator();
             {
+                // 审查 M3：开关表由 dm_registry.h 生成，不再手写
                 struct SwRow { const char* label; const char* tip; int id; };
-                static const SwRow rows[] = {
-                    { "地图透视",     "小地图显示敌人：四条路线同时尝试", 100 },
-                    { "屏蔽出锁",     "QTE 转盘不触发（不等于完美）", 101 },
-                    { "交互最短时间", "把交互耗时压到游戏允许的最短时间", 102 },
-                    { "交互 ×1.25",   "原始耗时 ÷ 1.25（不低于最短时间）", 103 },
-                    { "购物无消耗",   "截断 PlayerController.SubCoin", 104 },
-                    { "武器射速",     "自动探测 LevelProperties.m_AttackInterval，射速 ×2", 106 },
-                };
+                static SwRow rows[dmm::kToggleN];
+                static bool rowsInit = false;
+                if (!rowsInit) {
+                    rowsInit = true;
+                    int k = 0;
+                    for (int i = 0; i < dmm::kToggleN; ++i) {
+                        const ToggleDef& t = dmm::kToggles[i];
+                        if (t.page == FP_MAIN && t.id != 107) {   // 107 是按钮，不进开关表
+                            rows[k].label = t.label; rows[k].tip = t.desc; rows[k].id = t.id; ++k;
+                        }
+                    }
+                    swRealN = k;
+                }
                 if (ImGui::BeginTable("##sw", 3, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_PadOuterX)) {
                     ImGui::TableSetupColumn("c0", ImGuiTableColumnFlags_WidthFixed, 200);
                     ImGui::TableSetupColumn("c1", ImGuiTableColumnFlags_WidthFixed, 320);
                     ImGui::TableSetupColumn("c2", ImGuiTableColumnFlags_WidthFixed, 30);
-                    const int swN = (int)(sizeof(rows) / sizeof(rows[0]));
+                    const int swN = swRealN;
                     for (int r = 0; r < swN; ++r) {
                         ImGui::TableNextRow();
                         ImGui::TableNextColumn();
@@ -1114,7 +1122,16 @@ static void DrawUI() {
             ImGui::TextColored(secE, "指针层 hook"); ImGui::Separator();
             ImGui::TextDisabled("改 MethodInfo / vtable 里的函数指针，不碰被锁死的代码段。");
             ImGui::Spacing();
-            {
+            for (int ti = 0; ti < dmm::kToggleN; ++ti) {
+                const ToggleDef& t = dmm::kToggles[ti];
+                if (t.page != FP_LAB) continue;
+                bool v = g_uiOn[t.id];
+                if (ImGui::Checkbox(t.label, &v)) { g_uiOn[t.id] = v; SaveConfig(); }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", t.desc);
+                ImGui::SameLine(0, 20);
+                ImGui::TextDisabled("%s", t.kind == FK_HOOK ? "指针 hook" : (t.kind == FK_PROBE ? "诊断" : ""));
+            }
+            if (false) {
                 bool qp = g_uiOn[112];
                 if (ImGui::Checkbox("完美出锁（指针层）", &qp)) { g_uiOn[112] = qp; SaveConfig(); }
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip("强制 QTE 结果为 Perfect");

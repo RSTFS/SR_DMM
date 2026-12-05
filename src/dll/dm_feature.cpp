@@ -14,6 +14,7 @@ static void MarkUnimplemented();
 #include "hook_engine.h"
 #include "dm_hooktab.h"
 #include "dm_journal.h"
+#include "dm_registry.h"
 #include "dm_names.h"
 #include "../core/dm_diag.h"
 #include "../core/dm_enc.h"
@@ -2064,7 +2065,27 @@ static void MiniMapDirectCall() {
                     (unsigned)ctrl, total, ok, noId, noTr, ex);
 }
 
+// 审查 M3：启动时核对注册表与实现是否对彐，未实现的 id 直接报出来。
+static void AuditRegistryCoverage() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    int missing = 0;
+    for (int i = 0; i < dmm::kToggleN; ++i) {
+        const ToggleDef& t = dmm::kToggles[i];
+        bool handled = false;
+        switch (t.id) {
+        case 100: case 101: case 102: case 103: case 104:
+        case 106: case 107: case 109: case 112: case 113: handled = true; break;
+        default: handled = false; break;
+        }
+        if (!handled) { ++missing; diag::DLOGE("D080", "注册表 id=%d (%s) 未实现", t.id, t.label); }
+    }
+    diag::DLOGI("D080", "注册表核对：%d 项，未实现 %d", dmm::kToggleN, missing);
+}
+
 void ApplyUiToggles(const DmmCmd& cmd) {
+    AuditRegistryCoverage();
     // 开关快照：证明 GUI -> DLL 的命令确实到达（排查"勾了没反应"第一现场）
     {
         static long lastSnap = -1;

@@ -15,6 +15,7 @@
 #include "../src/core/dm_diag.h"
 #include "../src/dll/dm_ptr_internal.h"
 #include "../src/dll/dm_ptr.h"
+#include "../src/shared/dm_registry.h"
 
 // 布局哈希基线：改动偏移/功能表/协议版本时这个值必然变化，
 // 那时要同步改这里，并确认自己是有意为之（而不是手滑）。
@@ -224,10 +225,30 @@ static void test_journal_rules() {
     CHECK(gone == 1);
 }
 
+
+// 审查 M3：注册表自身的一致性
+static void test_registry() {
+    CHECK(dmm::kToggleN > 0);
+    CHECK(dmm::ToggleIdsUnique());
+    for (int i = 0; i < dmm::kToggleN; ++i) {
+        const ToggleDef& t = dmm::kToggles[i];
+        CHECK(t.id > 0 && t.id < DMM_MAX_ID);
+        CHECK(t.label && t.label[0] != 0);
+        CHECK(t.desc && t.desc[0] != 0);
+        CHECK(t.minTier >= 0 && t.minTier <= 3);
+    }
+    // 已知冲突 id 不得重现
+    for (int i = 0; i < dmm::kToggleN; ++i) {
+        int id = dmm::kToggles[i].id;
+        CHECK(id != 111 && id != 105 && id != 108);
+    }
+}
+
 int main() {
     printf("=== SR_DMM offline tests ===\n");
     test_restore_counters();
-    test_journal_rules();   // 审查 R-04：还原计数语义
+    test_journal_rules();
+    test_registry();   // 审查 R-04：还原计数语义
     TestText();
     TestEncFloat();
     TestEncBool();
